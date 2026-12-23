@@ -1,0 +1,92 @@
+import json
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from incrementlab.uplift import _qini, _topk_uplift
+
+ROOT = Path(__file__).resolve().parent.parent
+PROCESSED = ROOT / "data" / "processed"
+DOCS = ROOT / "docs" / "data"
+
+
+class MetricHelperTests(unittest.TestCase):
+    def test_topk_uplift(self):
+        score = np.array([4.0, 3.0, 2.0, 1.0])
+        w = np.array([1, 0, 1, 0])
+        y = np.array([1, 0, 0, 0])
+        self.assertAlmostEqual(_topk_uplift(score, w, y, 0.5), 1.0)
+        self.assertAlmostEqual(_topk_uplift(score, w, y, 1.0), 0.5)
+
+    def test_qini_per100k_is_treated_equivalent(self):
+        score = np.array([4.0, 3.0, 2.0, 1.0])
+        w = np.array([1, 0, 1, 0])
+        y = np.array([1, 0, 0, 0])
+        q = _qini(score, w, y, [0.5, 1.0])
+        self.assertAlmostEqual(q["per100k"][0], 100000.0)
+        self.assertEqual(q["n_treated"][0], 1.0)
+        self.assertAlmostEqual(q["inc"][1], 1.0)
+
+
+@unittest.skipUnless((PROCESSED / "uplift_conversion.json").exists(), "model outputs not built")
+class IncrementLabDataTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.exp = json.loads((PROCESSED / "experiment_stats.json").read_text(encoding="utf-8"))
+        cls.visit = json.loads((PROCESSED / "uplift_visit.json").read_text(encoding="utf-8"))
+        cls.conv = json.loads((PROCESSED / "uplift_conversion.json").read_text(encoding="utf-8"))
+
+    def test_experiment_integrity(self):
+        self.assertEqual(self.exp["n_total"], 13979592)
+        self.assertAlmostEqual(self.exp["by_split"]["test"]["treated_share"], 0.85, places=2)
+        self.assertLess(self.exp["max_abs_smd"], 0.1)
+        self.assertEqual(len(self.exp["balance"]), 12)
+        v = self.exp["ate"]["test"]["visit"]
+        c = self.exp["ate"]["test"]["conversion"]
+        self.assertGreater(v["ate"], 0.008)
+        self.assertGreater(v["ci_low"], 0)
+        self.assertGreater(c["ate"], 0.0005)
+        self.assertGreater(c["ci_low"], 0)
+        self.assertEqual(self.visit["n"]["train"] + self.visit["n"]["valid"] + self.visit["n"]["test"], 13979592)
+
+    def test_visit_models(self):
+        v = self.visit
+        self.assertEqual(v["best_model"], "x_learner")
+        self.assertEqual(set(v["policy_valid"].keys()), {"response", "t_learner", "x_learner"})
+        self.assertEqual(set(v["auuc_test"].keys()), {"response", "t_learner", "x_learner"})
+        self.assertEqual(len(v["deciles"]), 10)
+        self.assertEqual(len(v["policy"]), 6 * 4)  # 6 k values × 4 strategies
+        top05 = next(r for r in v["policy"] if r["model"] == "x_learner" and abs(r["k"] - 0.05) < 1e-9)
+        rand05 = next(r for r in v["policy"] if r["model"] == "random" and abs(r["k"] - 0.05) < 1e-9)
+        self.assertGreater(top05["uplift"], rand05["uplift"] * 3)
+        self.assertGreater(top05["uplift"], v["test_ate"] * 3)
+        self.assertEqual(len(v["budget"]), 49)
+        self.assertEqual(len(v["budget_response"]), 49)
+        # Top-5% Qini should match the top-5% policy table (treated-equivalent uplift)
+        q0 = v["qini"]["x_learner"]["per100k"][0]
+        self.assertAlmostEqual(q0 / 1000, top05["uplift"] * 100, delta=0.25)
+        # decile uplift should decline overall: top decile clearly above bottom
+        self.assertGreater(v["deciles"][0]["uplift"], v["deciles"][-1]["uplift"])
+
+    def test_conversion_models(self):
+        c = self.conv
+        self.assertEqual(len(c["deciles"]), 10)
+        self.assertEqual(len(c["budget"]), 49)
+        self.assertGreater(c["test_ate"], 0)
+        self.assertTrue(c["best_model"] in {"response", "t_learner", "x_learner"})
+        top10 = next(r for r in c["policy"] if r["model"] == c["best_model"] and abs(r["k"] - 0.10) < 1e-9)
+        self.assertGreater(top10["uplift"], c["test_ate"])
+
+    def test_site_data(self):
+        for name in ["meta", "experiment", "visit", "conversion"]:
+            with open(DOCS / f"{name}.json", "r", encoding="utf-8") as fh:
+                json.load(fh)
+        meta = json.loads((DOCS / "meta.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(meta["highlights"]), 4)
+        self.assertEqual(meta["visit"]["bestModel"], self.visit["best_model"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+

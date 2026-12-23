@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IncrementLab · 增量营销与预算分配实验室</title>
+  <meta name="description" content="IncrementLab：用 Criteo Uplift v2.1 的 1,398 万行随机实验数据做 Uplift 建模、Qini 评估与预算分配模拟。">
+  <meta property="og:title" content="IncrementLab · 增量营销与预算分配实验室">
+  <meta property="og:description" content="别只问谁会转化，要问谁因为广告才会转化。top-5% 观测增量 9.1pp，是随机投放的 8.7 倍。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2333235a'/%3E%3Cpath d='M12 46 C22 44 30 30 38 20 S50 14 54 12' stroke='%23e6a23c' stroke-width='5' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='38' cy='20' r='4' fill='%23f7f2e8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body id="top">
+  <header class="topbar">
+    <div class="topbar-inner wrap">
+      <a class="brand" href="#top" aria-label="IncrementLab 首页">
+        <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#33235a"/><path d="M8 29 C14 28 19 20 24 14 S32 10 34 9" stroke="#e6a23c" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="24" cy="14" r="2.8" fill="#f7f2e8"/></svg>
+        <span class="brand-name">IncrementLab</span>
+        <span class="brand-sub">增量实验室</span>
+      </a>
+      <nav class="nav" aria-label="主导航">
+        <button data-tab="overview" class="active">总览</button>
+        <button data-tab="experiment">实验体检</button>
+        <button data-tab="models">模型对比</button>
+        <button data-tab="audience">人群策略</button>
+        <button data-tab="budget">预算模拟</button>
+        <button data-tab="method">方法边界</button>
+      </nav>
+      <a class="gh" href="https://github.com/qq3505671095-coder/incrementlab" target="_blank" rel="noopener">GitHub ↗</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero wrap">
+      <div class="hero-copy">
+        <div class="eyebrow">CRITEO UPLIFT v2.1 · 13,979,592 USERS · RANDOMISED 85 / 15</div>
+        <h1>别问谁会转化，<br>问谁 <em>因为广告</em> 才转化。</h1>
+        <p class="lede">响应模型找“本来就会买的人”，Uplift 模型找“因为曝光才多出来的访问与转化”。用 1,398 万行随机实验数据，对比响应模型、T-learner 与 X-learner，再把预测增量接进一个可调的预算分配器。</p>
+        <div class="hero-actions">
+          <button class="btn primary" data-goto="overview">看 60 秒结论</button>
+          <button class="btn ghost" data-goto="budget">试预算模拟器</button>
+        </div>
+        <div class="hero-foot" id="heroFoot"></div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 560 470" role="img">
+          <defs>
+            <linearGradient id="ilBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b2868"/><stop offset="1" stop-color="#1c1335"/></linearGradient>
+            <linearGradient id="ilCurve" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc266"/><stop offset="1" stop-color="#e6a23c"/></linearGradient>
+          </defs>
+          <rect width="560" height="470" rx="28" fill="url(#ilBg)"/>
+          <text x="22" y="350" font-family="Georgia, serif" font-style="italic" font-size="160" fill="#ffffff" opacity="0.035">LIFT</text>
+          <g font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">
+            <rect x="28" y="24" width="248" height="32" rx="16" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.14"/>
+            <circle cx="46" cy="40" r="4" fill="#ffc266"/>
+            <text x="58" y="44" font-size="11.5" fill="#f7f2e8" opacity="0.9">Criteo Uplift v2.1 · 13.98M users</text>
+            <rect x="348" y="24" width="184" height="32" rx="16" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.14"/>
+            <text x="440" y="44" font-size="11.5" fill="#f7f2e8" opacity="0.9" text-anchor="middle">top-5% · +9.1pp vs +1.0pp</text>
+          </g>
+          <g transform="translate(56,86)">
+            <line x1="0" y1="250" x2="440" y2="250" stroke="#ffffff" stroke-opacity="0.25"/>
+            <line x1="0" y1="250" x2="0" y2="10" stroke="#ffffff" stroke-opacity="0.25"/>
+            <g stroke="#ffffff" stroke-opacity="0.09"><line x1="0" y1="190" x2="440" y2="190"/><line x1="0" y1="130" x2="440" y2="130"/><line x1="0" y1="70" x2="440" y2="70"/></g>
+            <line x1="0" y1="250" x2="440" y2="250" stroke="#cfc4e8" stroke-width="2" stroke-dasharray="5 7" opacity="0.7"/>
+            <path d="M 22 28 C 60 60, 90 98, 130 122 S 230 164, 300 188 S 390 208, 430 214 L 440 216" fill="none" stroke="url(#ilCurve)" stroke-width="4.5" stroke-linecap="round"/>
+            <path d="M 22 42 C 80 76, 140 120, 220 168 S 350 204, 440 222" fill="none" stroke="#c65a4a" stroke-width="2.2" stroke-dasharray="3 6" opacity="0.8"/>
+            <circle cx="22" cy="28" r="7" fill="#ffc266" stroke="#fff5e6" stroke-width="2"/>
+            <g font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">
+              <rect x="34" y="6" width="186" height="30" rx="15" fill="#ffc266"/>
+              <text x="127" y="26" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2a1c06">Uplift 头部：每 10 万 +9,104 访问</text>
+              <text x="420" y="280" text-anchor="end" font-size="10.5" fill="#f7f2e8" opacity="0.6">目标人群占比 → 100%</text>
+              <text x="0" y="282" font-size="10.5" fill="#f7f2e8" opacity="0.6">0%</text>
+              <text x="-4" y="16" text-anchor="end" font-size="10.5" fill="#f7f2e8" opacity="0.6" transform="rotate(-90 -4 16)">每 10 万增量</text>
+              <text x="300" y="248" font-size="10.5" fill="#f7f2e8" opacity="0.7">随机投放 = 全量 ATE 1.04pp</text>
+              <text x="245" y="150" font-size="10.5" fill="#ffb59f" opacity="0.9" transform="rotate(28 245 150)">响应模型把 sure things 排前面</text>
+            </g>
+          </g>
+          <g font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">
+            <rect x="32" y="392" width="236" height="50" rx="14" fill="#ffffff" fill-opacity="0.07" stroke="#ffffff" stroke-opacity="0.12"/>
+            <text x="48" y="414" font-size="10.5" fill="#f7f2e8" opacity="0.62">随机实验（测试集）</text>
+            <text x="48" y="433" font-size="17" font-weight="700" fill="#f7f2e8">ATE +1.04pp · |SMD|max 0.049</text>
+            <rect x="282" y="392" width="246" height="50" rx="14" fill="#e6a23c" fill-opacity="0.95"/>
+            <text x="298" y="414" font-size="10.5" fill="#2b1c06" opacity="0.75">模型对比 · top-10% 观测 uplift</text>
+            <text x="298" y="433" font-size="17" font-weight="700" fill="#2b1c06">X-learner +6.2pp · 响应 +5.0pp</text>
+          </g>
+        </svg>
+      </div>
+    </section>
+
+    <section class="stats wrap" id="statStrip" aria-label="核心指标"></section>
+    <section class="highlights wrap" id="highlights" aria-label="核心发现"></section>
+
+    <section class="workspace wrap" id="workspace">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow" id="paneKicker">WORKSPACE</div>
+          <h2 id="paneTitle">总览</h2>
+        </div>
+        <div class="pane-hint" id="paneHint">从随机实验到 Uplift 模型，再到可调预算分配。</div>
+      </div>
+
+      <div class="pane active" id="pane-overview">
+        <div class="three">
+          <div class="card step"><div class="idx">01</div><h3>随机实验：先确认“有增量”</h3><p id="step1"></p></div>
+          <div class="card step"><div class="idx">02</div><h3>Uplift 建模：再看“增量在谁身上”</h3><p id="step2"></p></div>
+          <div class="card step"><div class="idx">03</div><h3>预算分配：最后算“值不值得投”</h3><p id="step3"></p></div>
+        </div>
+        <div class="two-col">
+          <div class="card"><div class="card-title"><h3>主策略：按测试集 uplift 从高到低取 top-K</h3><span class="sub">对照：随机投放</span></div><div id="overviewPolicyTable"></div><p class="small-note" id="overviewPolicyNote"></p></div>
+          <div class="card"><div class="card-title"><h3>三个必须记住的结论</h3><span class="sub">可以直接拿去面试讲</span></div><div id="overviewTakeaways" class="takeaways"></div></div>
+        </div>
+      </div>
+
+      <div class="pane" id="pane-experiment">
+        <div class="two-col">
+          <div class="card"><div class="card-title"><h3>样本与分组</h3><span class="sub">70% 训练 / 15% 验证 / 15% 测试</span></div><div id="splitTable"></div></div>
+          <div class="card"><div class="card-title"><h3>平均处理效应（ATE）</h3><span class="sub">测试集 · 均值差 + 95% CI</span></div><div id="ateCards"></div><div id="ateNote" class="small-note"></div></div>
+        </div>
+        <div class="card"><div class="card-title"><h3>随机分组平衡体检</h3><span class="sub">12 个特征 · 标准化均值差（SMD）</span></div><div id="balanceChart"></div><p class="small-note" id="balanceNote"></p></div>
+      </div>
+
+      <div class="pane" id="pane-models">
+        <div class="two-col">
+          <div class="card"><div class="card-title"><h3>模型选择：整体 AUUC ≠ 运营 top-K</h3><span class="sub">验证集 top 5–30% 平均 uplift</span></div><div id="modelSelectTable"></div><p class="small-note" id="modelSelectNote"></p></div>
+          <div class="card"><div class="card-title"><h3>Qini 曲线：每 10 万被触达用户的增量访问</h3><span class="sub">按得分从高到低累计</span></div><div id="qiniChart"></div><div class="legend" id="qiniLegend"></div></div>
+        </div>
+        <div class="card"><div class="card-title"><h3>Top-K 策略对比</h3><span class="sub">测试集观测 uplift（pp）· 高亮 = 每列最优</span></div><div id="policyTable"></div><p class="small-note">行为实验组访问率 − 对照组访问率；每 10 万目标增量见模型对比与预算模拟器。K 越小越接近“只投最值得投的一小撮人”，尾部估计的抽样噪声也更大。</p></div>
+      </div>
+
+      <div class="pane" id="pane-audience">
+        <div class="two-col">
+          <div class="card"><div class="card-title"><h3>预测 uplift 十分位</h3><span class="sub">组内按处理/对照分别排序后合并 · 第 1 组最高</span></div><div id="decileChart"></div></div>
+          <div class="card"><div class="card-title"><h3>次要结果：conversion</h3><span class="sub">稀有事件单独建模</span></div><div id="conversionCards"></div><div id="conversionTable"></div><p class="small-note" id="conversionNote"></p></div>
+        </div>
+        <div class="card"><div class="card-title"><h3>可执行分群：Uplift 最高与最低的特征区间</h3><span class="sub">测试集观测 · 特征为匿名数值 f0–f11</span></div><div id="segmentTable"></div><p class="small-note">分群为测试集内的探索性结果，用于形成下一轮实验假设；不是新数据外验证，也不能直接当作业务人群标签。</p></div>
+      </div>
+
+      <div class="pane" id="pane-budget">
+        <div class="card simulator">
+          <div class="card-title"><h3>预算模拟器：投给谁、投多少、值不值</h3><span class="sub">参数均为演示假设，可自行调整</span></div>
+          <div class="sim-controls">
+            <div class="seg" id="simOutcome"><button data-outcome="visit" class="active">目标：访问 visit</button><button data-outcome="conversion">目标：转化 conversion</button></div>
+            <label class="sim-field">可触达比例 <input type="range" id="simK" min="2" max="50" step="1" value="10"><b id="simKVal">10%</b></label>
+            <label class="sim-field">单次触达成本 <input type="number" id="simCost" min="0" step="0.1" value="0.5"><span>元</span></label>
+            <label class="sim-field">每次结果价值 <input type="number" id="simValue" min="0" step="1" value="20"><span>元</span></label>
+          </div>
+          <div class="sim-grid">
+            <div class="sim-card"><div class="k">目标人数（测试集口径）</div><div class="v" id="simTarget">—</div><div class="d" id="simTargetNote"></div></div>
+            <div class="sim-card highlight"><div class="k" id="simUpliftK">Uplift 模型的观测 uplift</div><div class="v" id="simUplift">—</div><div class="d" id="simIncremental"></div></div>
+            <div class="sim-card"><div class="k">预计净收益（Uplift 模型）</div><div class="v" id="simNet">—</div><div class="d" id="simNetNote"></div></div>
+          </div>
+          <div id="simChart"></div>
+          <div id="simCompare" class="sim-compare"></div>
+          <p class="small-note" id="simNote"></p>
+        </div>
+      </div>
+
+      <div class="pane" id="pane-method">
+        <div id="methodContent"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="foot wrap">
+      <div>IncrementLab · 数据：<a href="https://huggingface.co/datasets/criteo/criteo-uplift" target="_blank" rel="noopener">criteo/criteo-uplift</a>（CC BY-NC-SA 4.0 · Diemert et al. 2018）</div>
+      <div><a href="https://github.com/qq3505671095-coder/incrementlab" target="_blank" rel="noopener">源代码与复现说明 ↗</a> &nbsp;·&nbsp; 林存哲 · 2026</div>
+    </div>
+  </footer>
+  <div id="tooltip" class="tooltip" aria-hidden="true"></div>
+  <script src="assets/app.js"></script>
+</body>
+</html>

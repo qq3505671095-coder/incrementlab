@@ -1,0 +1,1679 @@
+{
+  "outcome": "visit",
+  "n": {
+    "train": 9782920,
+    "valid": 2099463,
+    "test": 2097209,
+    "treated": 1782716,
+    "control": 314493
+  },
+  "test_ate": 0.010413,
+  "test_ate_se": 0.000378,
+  "auuc_valid": {
+    "response": 15216.50320083,
+    "t_learner": 15196.27910928,
+    "x_learner": 14965.82856339
+  },
+  "auuc_test": {
+    "response": 15476.23538022,
+    "t_learner": 15062.61560372,
+    "x_learner": 14702.75346687
+  },
+  "best_model": "x_learner",
+  "selection_metric": "validation mean uplift at top 5%/10%/15%/20%/30%",
+  "policy_valid": {
+    "response": {
+      "top20": 0.038633,
+      "avg_5_30": 0.043952
+    },
+    "t_learner": {
+      "top20": 0.039113,
+      "avg_5_30": 0.053409
+    },
+    "x_learner": {
+      "top20": 0.040949,
+      "avg_5_30": 0.056127
+    }
+  },
+  "qini": {
+    "response": {
+      "frac": [
+        0.05,
+        0.1,
+        0.15,
+        0.2,
+        0.25,
+        0.3,
+        0.35,
+        0.4,
+        0.45,
+        0.5,
+        0.55,
+        0.6,
+        0.65,
+        0.7,
+        0.75,
+        0.8,
+        0.85,
+        0.9,
+        0.95,
+        1.0
+      ],
+      "inc": [
+        5340.2,
+        9050.6,
+        12322.7,
+        13891.7,
+        14871.9,
+        15451.2,
+        16169.2,
+        16780.2,
+        17327.2,
+        17587.6,
+        17760.5,
+        17870.7,
+        18025.5,
+        18205.1,
+        18315.5,
+        18443.5,
+        18482.8,
+        18480.4,
+        18536.8,
+        18562.8
+      ],
+      "per100k": [
+        5887.2689,
+        5009.4534,
+        4565.2827,
+        3866.7403,
+        3316.2767,
+        2874.2371,
+        2581.1549,
+        2346.1852,
+        2155.6946,
+        1970.1941,
+        1809.0697,
+        1668.8306,
+        1554.3248,
+        1458.0608,
+        1369.3098,
+        1292.9685,
+        1219.6039,
+        1151.6022,
+        1094.4583,
+        1041.2661
+      ],
+      "n_target": [
+        104860.0,
+        209720.0,
+        314581.0,
+        419441.0,
+        524302.0,
+        629162.0,
+        734023.0,
+        838883.0,
+        943744.0,
+        1048604.0,
+        1153464.0,
+        1258325.0,
+        1363185.0,
+        1468046.0,
+        1572906.0,
+        1677767.0,
+        1782627.0,
+        1887488.0,
+        1992348.0,
+        2097209.0
+      ],
+      "n_treated": [
+        90708.0,
+        180671.0,
+        269921.0,
+        359261.0,
+        448452.0,
+        537577.0,
+        626433.0,
+        715211.0,
+        803789.0,
+        892685.0,
+        981749.0,
+        1070849.0,
+        1159698.0,
+        1248584.0,
+        1337573.0,
+        1426444.0,
+        1515474.0,
+        1604752.0,
+        1693699.0,
+        1782716.0
+      ]
+    },
+    "t_learner": {
+      "frac": [
+        0.05,
+        0.1,
+        0.15,
+        0.2,
+        0.25,
+        0.3,
+        0.35,
+        0.4,
+        0.45,
+        0.5,
+        0.55,
+        0.6,
+        0.65,
+        0.7,
+        0.75,
+        0.8,
+        0.85,
+        0.9,
+        0.95,
+        1.0
+      ],
+      "inc": [
+        7484.7,
+        10371.0,
+        12316.3,
+        13587.0,
+        14710.6,
+        15332.5,
+        15835.0,
+        16257.9,
+        16577.6,
+        16794.6,
+        16988.5,
+        17026.1,
+        17150.0,
+        17267.6,
+        17443.5,
+        17559.2,
+        17560.7,
+        17632.4,
+        17818.2,
+        18562.8
+      ],
+      "per100k": [
+        8147.4809,
+        5717.09,
+        4548.5677,
+        3773.9987,
+        3277.0757,
+        2851.0753,
+        2526.799,
+        2272.4805,
+        2061.3639,
+        1880.3305,
+        1729.8467,
+        1589.3839,
+        1478.0949,
+        1382.2975,
+        1303.7378,
+        1230.6096,
+        1158.289,
+        1098.556,
+        1051.9513,
+        1041.2661
+      ],
+      "n_target": [
+        104860.0,
+        209720.0,
+        314581.0,
+        419441.0,
+        524302.0,
+        629162.0,
+        734023.0,
+        838883.0,
+        943744.0,
+        1048604.0,
+        1153464.0,
+        1258325.0,
+        1363185.0,
+        1468046.0,
+        1572906.0,
+        1677767.0,
+        1782627.0,
+        1887488.0,
+        1992348.0,
+        2097209.0
+      ],
+      "n_treated": [
+        91865.0,
+        181404.0,
+        270773.0,
+        360015.0,
+        448893.0,
+        537779.0,
+        626684.0,
+        715424.0,
+        804205.0,
+        893174.0,
+        982079.0,
+        1071240.0,
+        1160276.0,
+        1249198.0,
+        1337957.0,
+        1426867.0,
+        1516088.0,
+        1605050.0,
+        1693819.0,
+        1782716.0
+      ]
+    },
+    "x_learner": {
+      "frac": [
+        0.05,
+        0.1,
+        0.15,
+        0.2,
+        0.25,
+        0.3,
+        0.35,
+        0.4,
+        0.45,
+        0.5,
+        0.55,
+        0.6,
+        0.65,
+        0.7,
+        0.75,
+        0.8,
+        0.85,
+        0.9,
+        0.95,
+        1.0
+      ],
+      "inc": [
+        8373.1,
+        11282.4,
+        12798.8,
+        14077.7,
+        14768.7,
+        15630.8,
+        16147.4,
+        16460.1,
+        16848.0,
+        17159.2,
+        17725.4,
+        17809.4,
+        16236.4,
+        17465.5,
+        16338.0,
+        18142.2,
+        13867.4,
+        9410.4,
+        18419.3,
+        18562.8
+      ],
+      "per100k": [
+        9103.7429,
+        6211.3567,
+        4723.7077,
+        3911.7138,
+        3289.4211,
+        2906.5782,
+        2577.241,
+        2300.2059,
+        2094.289,
+        1920.2105,
+        1805.7647,
+        1663.381,
+        1394.3842,
+        1396.6883,
+        1216.045,
+        1271.3608,
+        905.6171,
+        575.163,
+        1087.5553,
+        1041.2661
+      ],
+      "n_target": [
+        104860.0,
+        209720.0,
+        314581.0,
+        419441.0,
+        524302.0,
+        629162.0,
+        734023.0,
+        838883.0,
+        943744.0,
+        1048604.0,
+        1153464.0,
+        1258325.0,
+        1363185.0,
+        1468046.0,
+        1572906.0,
+        1677767.0,
+        1782627.0,
+        1887488.0,
+        1992348.0,
+        2097209.0
+      ],
+      "n_treated": [
+        91974.0,
+        181641.0,
+        270949.0,
+        359885.0,
+        448977.0,
+        537774.0,
+        626540.0,
+        715592.0,
+        804472.0,
+        893608.0,
+        981602.0,
+        1070675.0,
+        1164412.0,
+        1250494.0,
+        1343538.0,
+        1426987.0,
+        1531264.0,
+        1636125.0,
+        1693640.0,
+        1782716.0
+      ]
+    }
+  },
+  "policy": [
+    {
+      "k": 0.05,
+      "model": "response",
+      "n_target": 104860,
+      "treated_n": 90708,
+      "control_n": 14152,
+      "treated_rate": 0.52467,
+      "control_rate": 0.4658,
+      "uplift": 0.058873,
+      "per100k": 5887.3,
+      "incremental_outcomes": 6173.4,
+      "treated_share": 0.865
+    },
+    {
+      "k": 0.05,
+      "model": "t_learner",
+      "n_target": 104860,
+      "treated_n": 91865,
+      "control_n": 12995,
+      "treated_rate": 0.37405,
+      "control_rate": 0.29257,
+      "uplift": 0.081475,
+      "per100k": 8147.5,
+      "incremental_outcomes": 8543.4,
+      "treated_share": 0.8761
+    },
+    {
+      "k": 0.05,
+      "model": "x_learner",
+      "n_target": 104860,
+      "treated_n": 91974,
+      "control_n": 12886,
+      "treated_rate": 0.36808,
+      "control_rate": 0.27704,
+      "uplift": 0.091037,
+      "per100k": 9103.7,
+      "incremental_outcomes": 9546.2,
+      "treated_share": 0.8771
+    },
+    {
+      "k": 0.05,
+      "model": "random",
+      "n_target": 104860,
+      "treated_n": null,
+      "control_n": null,
+      "treated_share": 0.85,
+      "treated_rate": null,
+      "control_rate": null,
+      "uplift": 0.010413,
+      "per100k": 1041.3,
+      "incremental_outcomes": 1091.9
+    },
+    {
+      "k": 0.1,
+      "model": "response",
+      "n_target": 209721,
+      "treated_n": 180672,
+      "control_n": 29049,
+      "treated_rate": 0.37444,
+      "control_rate": 0.32435,
+      "uplift": 0.050092,
+      "per100k": 5009.2,
+      "incremental_outcomes": 10505.4,
+      "treated_share": 0.8615
+    },
+    {
+      "k": 0.1,
+      "model": "t_learner",
+      "n_target": 209721,
+      "treated_n": 181405,
+      "control_n": 28316,
+      "treated_rate": 0.28718,
+      "control_rate": 0.23001,
+      "uplift": 0.057169,
+      "per100k": 5716.9,
+      "incremental_outcomes": 11989.6,
+      "treated_share": 0.865
+    },
+    {
+      "k": 0.1,
+      "model": "x_learner",
+      "n_target": 209721,
+      "treated_n": 181642,
+      "control_n": 28079,
+      "treated_rate": 0.28317,
+      "control_rate": 0.22105,
+      "uplift": 0.062112,
+      "per100k": 6211.2,
+      "incremental_outcomes": 13026.2,
+      "treated_share": 0.8661
+    },
+    {
+      "k": 0.1,
+      "model": "random",
+      "n_target": 209721,
+      "treated_n": null,
+      "control_n": null,
+      "treated_share": 0.85,
+      "treated_rate": null,
+      "control_rate": null,
+      "uplift": 0.010413,
+      "per100k": 1041.3,
+      "incremental_outcomes": 2183.8
+    },
+    {
+      "k": 0.15,
+      "model": "response",
+      "n_target": 314581,
+      "treated_n": 269921,
+      "control_n": 44660,
+      "treated_rate": 0.28244,
+      "control_rate": 0.23679,
+      "uplift": 0.045653,
+      "per100k": 4565.3,
+      "incremental_outcomes": 14361.5,
+      "treated_share": 0.858
+    },
+    {
+      "k": 0.15,
+      "model": "t_learner",
+      "n_target": 314581,
+      "treated_n": 270773,
+      "control_n": 43808,
+      "treated_rate": 0.22513,
+      "control_rate": 0.17965,
+      "uplift": 0.045486,
+      "per100k": 4548.6,
+      "incremental_outcomes": 14308.9,
+      "treated_share": 0.8607
+    },
+    {
+      "k": 0.15,
+      "model": "x_learner",
+      "n_target": 314581,
+      "treated_n": 270949,
+      "control_n": 43632,
+      "treated_rate": 0.23061,
+      "control_rate": 0.18337,
+      "uplift": 0.047237,
+      "per100k": 4723.7,
+      "incremental_outcomes": 14859.9,
+      "treated_share": 0.8613
+    },
+    {
+      "k": 0.15,
+      "model": "random",
+      "n_target": 314581,
+      "treated_n": null,
+      "control_n": null,
+      "treated_share": 0.85,
+      "treated_rate": null,
+      "control_rate": null,
+      "uplift": 0.010413,
+      "per100k": 1041.3,
+      "incremental_outcomes": 3275.6
+    },
+    {
+      "k": 0.2,
+      "model": "response",
+      "n_target": 419442,
+      "treated_n": 359261,
+      "control_n": 60181,
+      "treated_rate": 0.22321,
+      "control_rate": 0.18454,
+      "uplift": 0.03867,
+      "per100k": 3867.0,
+      "incremental_outcomes": 16220.0,
+      "treated_share": 0.8565
+    },
+    {
+      "k": 0.2,
+      "model": "t_learner",
+      "n_target": 419442,
+      "treated_n": 360016,
+      "control_n": 59426,
+      "treated_rate": 0.18114,
+      "control_rate": 0.14341,
+      "uplift": 0.037739,
+      "per100k": 3773.9,
+      "incremental_outcomes": 15829.5,
+      "treated_share": 0.8583
+    },
+    {
+      "k": 0.2,
+      "model": "x_learner",
+      "n_target": 419442,
+      "treated_n": 359886,
+      "control_n": 59556,
+      "treated_rate": 0.19029,
+      "control_rate": 0.15117,
+      "uplift": 0.039117,
+      "per100k": 3911.7,
+      "incremental_outcomes": 16407.1,
+      "treated_share": 0.858
+    },
+    {
+      "k": 0.2,
+      "model": "random",
+      "n_target": 419442,
+      "treated_n": null,
+      "control_n": null,
+      "treated_share": 0.85,
+      "treated_rate": null,
+      "control_rate": null,
+      "uplift": 0.010413,
+      "per100k": 1041.3,
+      "incremental_outcomes": 4367.5
+    },
+    {
+      "k": 0.3,
+      "model": "response",
+      "n_target": 629163,
+      "treated_n": 537578,
+      "control_n": 91585,
+      "treated_rate": 0.15555,
+      "control_rate": 0.12681,
+      "uplift": 0.028742,
+      "per100k": 2874.2,
+      "incremental_outcomes": 18083.5,
+      "treated_share": 0.8544
+    },
+    {
+      "k": 0.3,
+      "model": "t_learner",
+      "n_target": 629163,
+      "treated_n": 537780,
+      "control_n": 91383,
+      "treated_rate": 0.12838,
+      "control_rate": 0.09987,
+      "uplift": 0.028511,
+      "per100k": 2851.1,
+      "incremental_outcomes": 17937.8,
+      "treated_share": 0.8548
+    },
+    {
+      "k": 0.3,
+      "model": "x_learner",
+      "n_target": 629163,
+      "treated_n": 537774,
+      "control_n": 91389,
+      "treated_rate": 0.13896,
+      "control_rate": 0.10989,
+      "uplift": 0.029067,
+      "per100k": 2906.7,
+      "incremental_outcomes": 18287.9,
+      "treated_share": 0.8547
+    },
+    {
+      "k": 0.3,
+      "model": "random",
+      "n_target": 629163,
+      "treated_n": null,
+      "control_n": null,
+      "treated_share": 0.85,
+      "treated_rate": null,
+      "control_rate": null,
+      "uplift": 0.010413,
+      "per100k": 1041.3,
+      "incremental_outcomes": 6551.3
+    },
+    {
+      "k": 0.5,
+      "model": "response",
+      "n_target": 1048604,
+      "treated_n": 892685,
+      "control_n": 155919,
+      "treated_rate": 0.09611,
+      "control_rate": 0.07641,
+      "uplift": 0.019702,
+      "per100k": 1970.2,
+      "incremental_outcomes": 20659.5,
+      "treated_share": 0.8513
+    },
+    {
+      "k": 0.5,
+      "model": "t_learner",
+      "n_target": 1048604,
+      "treated_n": 893174,
+      "control_n": 155430,
+      "treated_rate": 0.07965,
+      "control_rate": 0.06084,
+      "uplift": 0.018803,
+      "per100k": 1880.3,
+      "incremental_outcomes": 19717.2,
+      "treated_share": 0.8518
+    },
+    {
+      "k": 0.5,
+      "model": "x_learner",
+      "n_target": 1048604,
+      "treated_n": 893608,
+      "control_n": 154996,
+      "treated_rate": 0.0877,
+      "control_rate": 0.0685,
+      "uplift": 0.019202,
+      "per100k": 1920.2,
+      "incremental_outcomes": 20135.4,
+      "treated_share": 0.8522
+    },
+    {
+      "k": 0.5,
+      "model": "random",
+      "n_target": 1048604,
+      "treated_n": null,
+      "control_n": null,
+      "treated_share": 0.85,
+      "treated_rate": null,
+      "control_rate": null,
+      "uplift": 0.010413,
+      "per100k": 1041.3,
+      "incremental_outcomes": 10918.8
+    }
+  ],
+  "deciles": [
+    {
+      "decile": 1,
+      "orders": 209722,
+      "treated_n": 178272,
+      "control_n": 31450,
+      "treated_rate": 0.28592,
+      "control_rate": 0.21154,
+      "uplift": 0.074375,
+      "ci_low": 0.069398,
+      "ci_high": 0.079352,
+      "per100k": 7437.5
+    },
+    {
+      "decile": 2,
+      "orders": 209721,
+      "treated_n": 178272,
+      "control_n": 31449,
+      "treated_rate": 0.09746,
+      "control_rate": 0.07953,
+      "uplift": 0.017938,
+      "ci_low": 0.014646,
+      "ci_high": 0.02123,
+      "per100k": 1793.8
+    },
+    {
+      "decile": 3,
+      "orders": 209720,
+      "treated_n": 178271,
+      "control_n": 31449,
+      "treated_rate": 0.03551,
+      "control_rate": 0.0296,
+      "uplift": 0.005904,
+      "ci_low": 0.003843,
+      "ci_high": 0.007965,
+      "per100k": 590.4
+    },
+    {
+      "decile": 4,
+      "orders": 209722,
+      "treated_n": 178272,
+      "control_n": 31450,
+      "treated_rate": 0.01343,
+      "control_rate": 0.01202,
+      "uplift": 0.001415,
+      "ci_low": 9.8e-05,
+      "ci_high": 0.002733,
+      "per100k": 141.5
+    },
+    {
+      "decile": 5,
+      "orders": 209720,
+      "treated_n": 178271,
+      "control_n": 31449,
+      "treated_rate": 0.00718,
+      "control_rate": 0.00499,
+      "uplift": 0.002188,
+      "ci_low": 0.001316,
+      "ci_high": 0.00306,
+      "per100k": 218.8
+    },
+    {
+      "decile": 6,
+      "orders": 209721,
+      "treated_n": 178272,
+      "control_n": 31449,
+      "treated_rate": 0.0039,
+      "control_rate": 0.00366,
+      "uplift": 0.000242,
+      "ci_low": -0.000485,
+      "ci_high": 0.000969,
+      "per100k": 24.2
+    },
+    {
+      "decile": 7,
+      "orders": 209722,
+      "treated_n": 178272,
+      "control_n": 31450,
+      "treated_rate": 0.00145,
+      "control_rate": 0.00064,
+      "uplift": 0.000817,
+      "ci_low": 0.000487,
+      "ci_high": 0.001147,
+      "per100k": 81.7
+    },
+    {
+      "decile": 8,
+      "orders": 209720,
+      "treated_n": 178271,
+      "control_n": 31449,
+      "treated_rate": 0.00085,
+      "control_rate": 0.00064,
+      "uplift": 0.000211,
+      "ci_low": -9.9e-05,
+      "ci_high": 0.000521,
+      "per100k": 21.1
+    },
+    {
+      "decile": 9,
+      "orders": 209721,
+      "treated_n": 178272,
+      "control_n": 31449,
+      "treated_rate": 0.00073,
+      "control_rate": 0.00035,
+      "uplift": 0.000379,
+      "ci_low": 0.000138,
+      "ci_high": 0.000621,
+      "per100k": 37.9
+    },
+    {
+      "decile": 10,
+      "orders": 209720,
+      "treated_n": 178271,
+      "control_n": 31449,
+      "treated_rate": 0.03996,
+      "control_rate": 0.0393,
+      "uplift": 0.00066,
+      "ci_low": -0.001672,
+      "ci_high": 0.002992,
+      "per100k": 66.0
+    }
+  ],
+  "segments_top": [
+    {
+      "feature": "f8",
+      "bin": 1,
+      "low": 3.641,
+      "high": 3.8929,
+      "n": 412731,
+      "treated_n": 352928,
+      "control_n": 59803,
+      "treated_rate": 0.21533,
+      "control_rate": 0.17763,
+      "uplift": 0.0377,
+      "ci_low": 0.03435,
+      "ci_high": 0.04105,
+      "per100k": 3769.7
+    },
+    {
+      "feature": "f6",
+      "bin": 1,
+      "low": -28.8895,
+      "high": -7.8222,
+      "n": 415890,
+      "treated_n": 357052,
+      "control_n": 58838,
+      "treated_rate": 0.10904,
+      "control_rate": 0.07159,
+      "uplift": 0.03745,
+      "ci_low": 0.03513,
+      "ci_high": 0.03977,
+      "per100k": 3745.4
+    },
+    {
+      "feature": "f9",
+      "bin": 2,
+      "low": 16.226,
+      "high": 70.3498,
+      "n": 430297,
+      "treated_n": 367555,
+      "control_n": 62742,
+      "treated_rate": 0.20679,
+      "control_rate": 0.17051,
+      "uplift": 0.03629,
+      "ci_low": 0.03306,
+      "ci_high": 0.03951,
+      "per100k": 3628.6
+    },
+    {
+      "feature": "f2",
+      "bin": 2,
+      "low": 8.3816,
+      "high": 8.8151,
+      "n": 419443,
+      "treated_n": 357250,
+      "control_n": 62193,
+      "treated_rate": 0.08971,
+      "control_rate": 0.06895,
+      "uplift": 0.02076,
+      "ci_low": 0.01856,
+      "ci_high": 0.02296,
+      "per100k": 2076.4
+    },
+    {
+      "feature": "f0",
+      "bin": 1,
+      "low": 12.6164,
+      "high": 18.1149,
+      "n": 838884,
+      "treated_n": 714348,
+      "control_n": 124536,
+      "treated_rate": 0.0843,
+      "control_rate": 0.0647,
+      "uplift": 0.0196,
+      "ci_low": 0.01809,
+      "ci_high": 0.02111,
+      "per100k": 1959.8
+    },
+    {
+      "feature": "f2",
+      "bin": 1,
+      "low": 8.2144,
+      "high": 8.3816,
+      "n": 1258324,
+      "treated_n": 1070038,
+      "control_n": 188286,
+      "treated_rate": 0.04704,
+      "control_rate": 0.03799,
+      "uplift": 0.00905,
+      "ci_low": 0.00809,
+      "ci_high": 0.01,
+      "per100k": 904.7
+    },
+    {
+      "feature": "f0",
+      "bin": 2,
+      "low": 18.1149,
+      "high": 22.773,
+      "n": 419440,
+      "treated_n": 356592,
+      "control_n": 62848,
+      "treated_rate": 0.04344,
+      "control_rate": 0.03485,
+      "uplift": 0.00859,
+      "ci_low": 0.00701,
+      "ci_high": 0.01018,
+      "per100k": 859.3
+    },
+    {
+      "feature": "f6",
+      "bin": 2,
+      "low": -7.8222,
+      "high": -3.9938,
+      "n": 392526,
+      "treated_n": 333642,
+      "control_n": 58884,
+      "treated_rate": 0.03721,
+      "control_rate": 0.03023,
+      "uplift": 0.00698,
+      "ci_low": 0.00546,
+      "ci_high": 0.00851,
+      "per100k": 698.5
+    },
+    {
+      "feature": "f8",
+      "bin": 2,
+      "low": 3.8929,
+      "high": 3.9437,
+      "n": 321115,
+      "treated_n": 272548,
+      "control_n": 48567,
+      "treated_rate": 0.02605,
+      "control_rate": 0.01993,
+      "uplift": 0.00612,
+      "ci_low": 0.00474,
+      "ci_high": 0.0075,
+      "per100k": 612.3
+    },
+    {
+      "feature": "f2",
+      "bin": 3,
+      "low": 8.8151,
+      "high": 9.052,
+      "n": 419442,
+      "treated_n": 355428,
+      "control_n": 64014,
+      "treated_rate": 0.01218,
+      "control_rate": 0.00908,
+      "uplift": 0.00311,
+      "ci_low": 0.00229,
+      "ci_high": 0.00392,
+      "per100k": 310.6
+    }
+  ],
+  "segments_bottom": [
+    {
+      "feature": "f0",
+      "bin": 4,
+      "low": 24.8343,
+      "high": 26.7452,
+      "n": 419442,
+      "treated_n": 355842,
+      "control_n": 63600,
+      "treated_rate": 0.01294,
+      "control_rate": 0.01222,
+      "uplift": 0.00073,
+      "ci_low": -0.0002,
+      "ci_high": 0.00166,
+      "per100k": 72.7
+    },
+    {
+      "feature": "f8",
+      "bin": 3,
+      "low": 3.9437,
+      "high": 3.9719,
+      "n": 1363363,
+      "treated_n": 1157240,
+      "control_n": 206123,
+      "treated_rate": 0.00312,
+      "control_rate": 0.00209,
+      "uplift": 0.00103,
+      "ci_low": 0.00081,
+      "ci_high": 0.00125,
+      "per100k": 103.1
+    },
+    {
+      "feature": "f6",
+      "bin": 4,
+      "low": -1.2882,
+      "high": 0.2944,
+      "n": 890981,
+      "treated_n": 754292,
+      "control_n": 136689,
+      "treated_rate": 0.03771,
+      "control_rate": 0.03629,
+      "uplift": 0.00141,
+      "ci_low": 0.00033,
+      "ci_high": 0.00249,
+      "per100k": 141.3
+    },
+    {
+      "feature": "f0",
+      "bin": 3,
+      "low": 22.773,
+      "high": 24.8343,
+      "n": 419443,
+      "treated_n": 355934,
+      "control_n": 63509,
+      "treated_rate": 0.01796,
+      "control_rate": 0.0157,
+      "uplift": 0.00226,
+      "ci_low": 0.0012,
+      "ci_high": 0.00332,
+      "per100k": 226.3
+    },
+    {
+      "feature": "f9",
+      "bin": 1,
+      "low": 13.1901,
+      "high": 16.226,
+      "n": 1666912,
+      "treated_n": 1415161,
+      "control_n": 251751,
+      "treated_rate": 0.00756,
+      "control_rate": 0.00526,
+      "uplift": 0.0023,
+      "ci_low": 0.00199,
+      "ci_high": 0.00262,
+      "per100k": 230.3
+    },
+    {
+      "feature": "f6",
+      "bin": 3,
+      "low": -3.9938,
+      "high": -1.2882,
+      "n": 397812,
+      "treated_n": 337730,
+      "control_n": 60082,
+      "treated_rate": 0.02049,
+      "control_rate": 0.01779,
+      "uplift": 0.00269,
+      "ci_low": 0.00153,
+      "ci_high": 0.00385,
+      "per100k": 269.4
+    },
+    {
+      "feature": "f2",
+      "bin": 3,
+      "low": 8.8151,
+      "high": 9.052,
+      "n": 419442,
+      "treated_n": 355428,
+      "control_n": 64014,
+      "treated_rate": 0.01218,
+      "control_rate": 0.00908,
+      "uplift": 0.00311,
+      "ci_low": 0.00229,
+      "ci_high": 0.00392,
+      "per100k": 310.6
+    },
+    {
+      "feature": "f8",
+      "bin": 2,
+      "low": 3.8929,
+      "high": 3.9437,
+      "n": 321115,
+      "treated_n": 272548,
+      "control_n": 48567,
+      "treated_rate": 0.02605,
+      "control_rate": 0.01993,
+      "uplift": 0.00612,
+      "ci_low": 0.00474,
+      "ci_high": 0.0075,
+      "per100k": 612.3
+    },
+    {
+      "feature": "f6",
+      "bin": 2,
+      "low": -7.8222,
+      "high": -3.9938,
+      "n": 392526,
+      "treated_n": 333642,
+      "control_n": 58884,
+      "treated_rate": 0.03721,
+      "control_rate": 0.03023,
+      "uplift": 0.00698,
+      "ci_low": 0.00546,
+      "ci_high": 0.00851,
+      "per100k": 698.5
+    },
+    {
+      "feature": "f0",
+      "bin": 2,
+      "low": 18.1149,
+      "high": 22.773,
+      "n": 419440,
+      "treated_n": 356592,
+      "control_n": 62848,
+      "treated_rate": 0.04344,
+      "control_rate": 0.03485,
+      "uplift": 0.00859,
+      "ci_low": 0.00701,
+      "ci_high": 0.01018,
+      "per100k": 859.3
+    }
+  ],
+  "budget": [
+    {
+      "k": 0.019999914171644314,
+      "n_target": 41944,
+      "per100k": 13426.3,
+      "incremental_outcomes": 5631.5
+    },
+    {
+      "k": 0.029999871257466473,
+      "n_target": 62916,
+      "per100k": 11463.5,
+      "incremental_outcomes": 7212.4
+    },
+    {
+      "k": 0.03999982834328863,
+      "n_target": 83888,
+      "per100k": 9973.7,
+      "incremental_outcomes": 8366.7
+    },
+    {
+      "k": 0.04999978542911079,
+      "n_target": 104860,
+      "per100k": 9103.7,
+      "incremental_outcomes": 9546.2
+    },
+    {
+      "k": 0.059999742514932945,
+      "n_target": 125832,
+      "per100k": 8206.7,
+      "incremental_outcomes": 10326.6
+    },
+    {
+      "k": 0.0699996996007551,
+      "n_target": 146804,
+      "per100k": 7531.2,
+      "incremental_outcomes": 11056.1
+    },
+    {
+      "k": 0.07999965668657726,
+      "n_target": 167776,
+      "per100k": 7084.9,
+      "incremental_outcomes": 11886.8
+    },
+    {
+      "k": 0.08999961377239941,
+      "n_target": 188748,
+      "per100k": 6683.0,
+      "incremental_outcomes": 12614.0
+    },
+    {
+      "k": 0.09999957085822157,
+      "n_target": 209720,
+      "per100k": 6211.4,
+      "incremental_outcomes": 13026.5
+    },
+    {
+      "k": 0.10999952794404373,
+      "n_target": 230692,
+      "per100k": 5769.4,
+      "incremental_outcomes": 13309.6
+    },
+    {
+      "k": 0.11999996185406414,
+      "n_target": 251665,
+      "per100k": 5523.5,
+      "incremental_outcomes": 13900.7
+    },
+    {
+      "k": 0.1299999189398863,
+      "n_target": 272637,
+      "per100k": 5226.1,
+      "incremental_outcomes": 14248.2
+    },
+    {
+      "k": 0.13999987602570846,
+      "n_target": 293609,
+      "per100k": 4941.8,
+      "incremental_outcomes": 14509.7
+    },
+    {
+      "k": 0.14999983311153062,
+      "n_target": 314581,
+      "per100k": 4723.7,
+      "incremental_outcomes": 14859.9
+    },
+    {
+      "k": 0.15999979019735278,
+      "n_target": 335553,
+      "per100k": 4561.1,
+      "incremental_outcomes": 15305.0
+    },
+    {
+      "k": 0.16999974728317493,
+      "n_target": 356525,
+      "per100k": 4355.4,
+      "incremental_outcomes": 15528.1
+    },
+    {
+      "k": 0.1799997043689971,
+      "n_target": 377497,
+      "per100k": 4162.6,
+      "incremental_outcomes": 15713.6
+    },
+    {
+      "k": 0.18999966145481925,
+      "n_target": 398469,
+      "per100k": 4058.7,
+      "incremental_outcomes": 16172.8
+    },
+    {
+      "k": 0.19999961854064138,
+      "n_target": 419441,
+      "per100k": 3911.7,
+      "incremental_outcomes": 16407.3
+    },
+    {
+      "k": 0.20999957562646354,
+      "n_target": 440413,
+      "per100k": 3733.6,
+      "incremental_outcomes": 16443.2
+    },
+    {
+      "k": 0.2199995327122857,
+      "n_target": 461385,
+      "per100k": 3627.3,
+      "incremental_outcomes": 16735.6
+    },
+    {
+      "k": 0.22999996662230612,
+      "n_target": 482358,
+      "per100k": 3497.2,
+      "incremental_outcomes": 16869.0
+    },
+    {
+      "k": 0.23999992370812828,
+      "n_target": 503330,
+      "per100k": 3406.1,
+      "incremental_outcomes": 17144.1
+    },
+    {
+      "k": 0.24999988079395044,
+      "n_target": 524302,
+      "per100k": 3289.4,
+      "incremental_outcomes": 17246.5
+    },
+    {
+      "k": 0.2599998378797726,
+      "n_target": 545274,
+      "per100k": 3198.8,
+      "incremental_outcomes": 17442.4
+    },
+    {
+      "k": 0.26999979496559473,
+      "n_target": 566246,
+      "per100k": 3130.7,
+      "incremental_outcomes": 17727.6
+    },
+    {
+      "k": 0.2799997520514169,
+      "n_target": 587218,
+      "per100k": 3052.5,
+      "incremental_outcomes": 17924.6
+    },
+    {
+      "k": 0.28999970913723905,
+      "n_target": 608190,
+      "per100k": 2978.2,
+      "incremental_outcomes": 18113.3
+    },
+    {
+      "k": 0.29999966622306123,
+      "n_target": 629162,
+      "per100k": 2906.6,
+      "incremental_outcomes": 18287.1
+    },
+    {
+      "k": 0.30999962330888337,
+      "n_target": 650134,
+      "per100k": 2831.9,
+      "incremental_outcomes": 18411.4
+    },
+    {
+      "k": 0.31999958039470555,
+      "n_target": 671106,
+      "per100k": 2805.8,
+      "incremental_outcomes": 18829.9
+    },
+    {
+      "k": 0.3299995374805277,
+      "n_target": 692078,
+      "per100k": 2689.3,
+      "incremental_outcomes": 18612.1
+    },
+    {
+      "k": 0.3399999713905481,
+      "n_target": 713051,
+      "per100k": 2637.6,
+      "incremental_outcomes": 18807.2
+    },
+    {
+      "k": 0.34999992847637024,
+      "n_target": 734023,
+      "per100k": 2577.2,
+      "incremental_outcomes": 18917.5
+    },
+    {
+      "k": 0.3599998855621924,
+      "n_target": 754995,
+      "per100k": 2514.9,
+      "incremental_outcomes": 18987.5
+    },
+    {
+      "k": 0.36999984264801455,
+      "n_target": 775967,
+      "per100k": 2463.8,
+      "incremental_outcomes": 19118.0
+    },
+    {
+      "k": 0.37999979973383674,
+      "n_target": 796939,
+      "per100k": 2410.6,
+      "incremental_outcomes": 19211.3
+    },
+    {
+      "k": 0.38999975681965887,
+      "n_target": 817911,
+      "per100k": 2357.5,
+      "incremental_outcomes": 19282.3
+    },
+    {
+      "k": 0.39999971390548106,
+      "n_target": 838883,
+      "per100k": 2300.2,
+      "incremental_outcomes": 19296.0
+    },
+    {
+      "k": 0.4099996709913032,
+      "n_target": 859855,
+      "per100k": 2256.0,
+      "incremental_outcomes": 19398.7
+    },
+    {
+      "k": 0.4199996280771254,
+      "n_target": 880827,
+      "per100k": 2226.0,
+      "incremental_outcomes": 19606.9
+    },
+    {
+      "k": 0.4299995851629475,
+      "n_target": 901799,
+      "per100k": 2176.1,
+      "incremental_outcomes": 19624.5
+    },
+    {
+      "k": 0.4399995422487697,
+      "n_target": 922771,
+      "per100k": 2120.5,
+      "incremental_outcomes": 19566.9
+    },
+    {
+      "k": 0.44999997615879006,
+      "n_target": 943744,
+      "per100k": 2094.3,
+      "incremental_outcomes": 19764.7
+    },
+    {
+      "k": 0.45999993324461225,
+      "n_target": 964716,
+      "per100k": 2062.8,
+      "incremental_outcomes": 19900.3
+    },
+    {
+      "k": 0.4699998903304344,
+      "n_target": 985688,
+      "per100k": 2007.7,
+      "incremental_outcomes": 19789.4
+    },
+    {
+      "k": 0.47999984741625656,
+      "n_target": 1006660,
+      "per100k": 2022.7,
+      "incremental_outcomes": 20361.8
+    },
+    {
+      "k": 0.4899998045020787,
+      "n_target": 1027632,
+      "per100k": 1974.4,
+      "incremental_outcomes": 20290.0
+    },
+    {
+      "k": 0.4999997615879009,
+      "n_target": 1048604,
+      "per100k": 1920.2,
+      "incremental_outcomes": 20135.4
+    }
+  ],
+  "budget_response": [
+    {
+      "k": 0.019999914171644314,
+      "per100k": 5905.1
+    },
+    {
+      "k": 0.029999871257466473,
+      "per100k": 5825.9
+    },
+    {
+      "k": 0.03999982834328863,
+      "per100k": 5673.0
+    },
+    {
+      "k": 0.04999978542911079,
+      "per100k": 5887.3
+    },
+    {
+      "k": 0.059999742514932945,
+      "per100k": 5774.8
+    },
+    {
+      "k": 0.0699996996007551,
+      "per100k": 5368.1
+    },
+    {
+      "k": 0.07999965668657726,
+      "per100k": 5196.4
+    },
+    {
+      "k": 0.08999961377239941,
+      "per100k": 5075.0
+    },
+    {
+      "k": 0.09999957085822157,
+      "per100k": 5009.5
+    },
+    {
+      "k": 0.10999952794404373,
+      "per100k": 4879.9
+    },
+    {
+      "k": 0.11999996185406414,
+      "per100k": 4866.7
+    },
+    {
+      "k": 0.1299999189398863,
+      "per100k": 4732.0
+    },
+    {
+      "k": 0.13999987602570846,
+      "per100k": 4673.5
+    },
+    {
+      "k": 0.14999983311153062,
+      "per100k": 4565.3
+    },
+    {
+      "k": 0.15999979019735278,
+      "per100k": 4394.1
+    },
+    {
+      "k": 0.16999974728317493,
+      "per100k": 4210.0
+    },
+    {
+      "k": 0.1799997043689971,
+      "per100k": 4070.6
+    },
+    {
+      "k": 0.18999966145481925,
+      "per100k": 3961.7
+    },
+    {
+      "k": 0.19999961854064138,
+      "per100k": 3866.7
+    },
+    {
+      "k": 0.20999957562646354,
+      "per100k": 3729.7
+    },
+    {
+      "k": 0.2199995327122857,
+      "per100k": 3613.3
+    },
+    {
+      "k": 0.22999996662230612,
+      "per100k": 3510.5
+    },
+    {
+      "k": 0.23999992370812828,
+      "per100k": 3414.4
+    },
+    {
+      "k": 0.24999988079395044,
+      "per100k": 3316.3
+    },
+    {
+      "k": 0.2599998378797726,
+      "per100k": 3252.6
+    },
+    {
+      "k": 0.26999979496559473,
+      "per100k": 3132.7
+    },
+    {
+      "k": 0.2799997520514169,
+      "per100k": 3046.8
+    },
+    {
+      "k": 0.28999970913723905,
+      "per100k": 2961.3
+    },
+    {
+      "k": 0.29999966622306123,
+      "per100k": 2874.2
+    },
+    {
+      "k": 0.30999962330888337,
+      "per100k": 2817.4
+    },
+    {
+      "k": 0.31999958039470555,
+      "per100k": 2748.0
+    },
+    {
+      "k": 0.3299995374805277,
+      "per100k": 2686.3
+    },
+    {
+      "k": 0.3399999713905481,
+      "per100k": 2634.4
+    },
+    {
+      "k": 0.34999992847637024,
+      "per100k": 2581.2
+    },
+    {
+      "k": 0.3599998855621924,
+      "per100k": 2539.7
+    },
+    {
+      "k": 0.36999984264801455,
+      "per100k": 2480.9
+    },
+    {
+      "k": 0.37999979973383674,
+      "per100k": 2429.2
+    },
+    {
+      "k": 0.38999975681965887,
+      "per100k": 2392.3
+    },
+    {
+      "k": 0.39999971390548106,
+      "per100k": 2346.2
+    },
+    {
+      "k": 0.4099996709913032,
+      "per100k": 2315.5
+    },
+    {
+      "k": 0.4199996280771254,
+      "per100k": 2268.5
+    },
+    {
+      "k": 0.4299995851629475,
+      "per100k": 2233.1
+    },
+    {
+      "k": 0.4399995422487697,
+      "per100k": 2196.0
+    },
+    {
+      "k": 0.44999997615879006,
+      "per100k": 2155.7
+    },
+    {
+      "k": 0.45999993324461225,
+      "per100k": 2115.6
+    },
+    {
+      "k": 0.4699998903304344,
+      "per100k": 2076.2
+    },
+    {
+      "k": 0.47999984741625656,
+      "per100k": 2039.8
+    },
+    {
+      "k": 0.4899998045020787,
+      "per100k": 2008.0
+    },
+    {
+      "k": 0.4999997615879009,
+      "per100k": 1970.2
+    }
+  ],
+  "importance": [
+    {
+      "feature": "f8",
+      "gain": 5466988.5942,
+      "gain_share": 0.5276
+    },
+    {
+      "feature": "f9",
+      "gain": 2975583.7867,
+      "gain_share": 0.2872
+    },
+    {
+      "feature": "f2",
+      "gain": 1497483.9084,
+      "gain_share": 0.1445
+    },
+    {
+      "feature": "f6",
+      "gain": 159417.6669,
+      "gain_share": 0.0154
+    },
+    {
+      "feature": "f0",
+      "gain": 109787.6252,
+      "gain_share": 0.0106
+    },
+    {
+      "feature": "f3",
+      "gain": 76584.5475,
+      "gain_share": 0.0074
+    },
+    {
+      "feature": "f10",
+      "gain": 24717.3419,
+      "gain_share": 0.0024
+    },
+    {
+      "feature": "f4",
+      "gain": 21859.2242,
+      "gain_share": 0.0021
+    },
+    {
+      "feature": "f7",
+      "gain": 18197.9259,
+      "gain_share": 0.0018
+    },
+    {
+      "feature": "f11",
+      "gain": 6595.2614,
+      "gain_share": 0.0006
+    },
+    {
+      "feature": "f5",
+      "gain": 2752.9099,
+      "gain_share": 0.0003
+    },
+    {
+      "feature": "f1",
+      "gain": 1938.9279,
+      "gain_share": 0.0002
+    }
+  ],
+  "model_iters": {
+    "mu1": 492,
+    "mu0": 102,
+    "tau1": 343,
+    "tau0": 57
+  },
+  "elapsed_sec": 333.1
+}
