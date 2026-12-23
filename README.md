@@ -2,8 +2,7 @@
 
 > 基于 Criteo 随机实验，比较有限触达容量下的 Uplift 模型与 top-K 候选策略。
 
-- 在线案例：https://qq3505671095-coder.github.io/incrementlab/
-- 一页决策简报：[DECISION_BRIEF.md](DECISION_BRIEF.md)
+- 在线项目：https://qq3505671095-coder.github.io/incrementlab/
 - 术语与边界：[GLOSSARY.md](GLOSSARY.md)
 
 ## 决策问题
@@ -28,7 +27,7 @@
 
 ## 这是什么 / 不是什么
 
-- **是**：一个固定数据版本、可复现的因果建模与有限容量政策评估案例，展示实验体检、ATE/CATE、Qini/AUUC、top-K；ATE 与十分位提供区间，top-K 为点估计。
+- **是**：一个固定数据版本、可复现的因果建模与有限容量政策评估项目，展示实验体检、ATE/CATE、Qini/AUUC、top-K；ATE 与十分位提供区间，top-K 为点估计。
 - **不是**：企业投放系统、可部署人群包、真实成本收益测算或独立线上验证。没有企业采用记录，也不承诺利润。
 - **为什么主结论只看 top-K**：整体 AUUC 对全量排序积分，而运营容量通常只使用头部区间；两者冲突本身就是项目最重要的模型选择判断，见 [ADR 0001](docs/adr/0001-select-by-top-k-policy-value.md)。
 

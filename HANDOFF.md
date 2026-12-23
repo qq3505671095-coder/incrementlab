@@ -21,7 +21,7 @@
 - 十分位为“实验组/对照组内分别按 score 排序后合成”，decile 1 = 最高增量（D1 约 7.44pp，D10 约 0.07pp，CI 含 0）；当前数据未发现显著负向“沉睡者”。
 - 分群表是测试集探索性分组（匿名特征 f0–f11），不是新数据外验证，也不能直接当业务人群标签。
 - 2026-12-23 工作区视觉/交互：默认进入 `#budget` 预算模拟器；桌面改为应用顶栏 + 侧边 Explorer + 分析上下文，移动端改为横向视图导航；加入 KPI 条、`Ctrl/Cmd+K` 快速跳转和独立 `workbench.css` / `workbench.js`。数据 JSON、统计逻辑、旧 URL 与字段不变；`brief.css` 保留但不再加载。
-- 2026-12-23 数据搜索：`docs/data/search-index.json` 收录模型、容量策略、特征分段、方法口径与专题共 54 条；顶栏“搜索数据”与 `Ctrl/Cmd+K` 可搜 `X-learner`、`top-20%`、“有限预算先投谁”等，结果先展示详情与边界，再带入 `#models` / `#budget` 等视图；跨项目链接使用 `?focus=<record-id>&tab=<view>`。
+- 2026-12-23 数据搜索：`incrementlab/search_index.py` 在 `report` 时从本项目 `docs/data/*.json` 重建索引（54 条）；主界面常驻数据探索区，顶栏与 `Ctrl/Cmd+K` 聚焦该区域，可搜 `X-learner`、`top-20%`、“有限预算先投谁”等并带入对应视图。公开界面不链接其他项目、作品集入口或 `DECISION_BRIEF.md`。
 
 ## 常用命令
 

@@ -46,7 +46,14 @@
       <div class="wb-search-list" role="listbox"></div>
       <div class="wb-command-foot"><span>↑↓ 选择</span><span>Enter 查看详情</span><span>Ctrl/Cmd K 打开搜索</span><span>Esc 关闭</span></div>
     </section>`;
-  document.body.appendChild(backdrop);
+  const explorerHost = document.querySelector("#wbExplorer");
+  const inlineExplorer = Boolean(explorerHost);
+  if (inlineExplorer) {
+    backdrop.classList.add("inline", "open");
+    explorerHost.appendChild(backdrop);
+  } else {
+    document.body.appendChild(backdrop);
+  }
   const recordBackdrop = document.createElement("div");
   recordBackdrop.className = "wb-record-backdrop";
   recordBackdrop.innerHTML = '<aside class="wb-record-panel" role="dialog" aria-modal="true" aria-label="资料详情"></aside>';
@@ -114,9 +121,24 @@
     listEl.innerHTML = results.length ? results.map((item, index) => itemMarkup(item, index, terms)).join("") : `<div class="wb-command-empty">没有找到“${escapeHtml(query)}”。试试更短的关键词，或切换左侧资料类型。</div>`;
     active = results.length ? 0 : -1;
   }
-  function closeSearch() { backdrop.classList.remove("open"); document.documentElement.style.overflow = ""; }
+  function closeSearch() {
+    if (inlineExplorer) {
+      input.value = "";
+      kind = "全部";
+      renderKinds();
+      render();
+      return;
+    }
+    backdrop.classList.remove("open");
+    document.documentElement.style.overflow = "";
+  }
   async function openSearch(query = "") {
-    backdrop.classList.add("open"); document.documentElement.style.overflow = "hidden"; input.value = query; requestAnimationFrame(() => input.focus());
+    if (!inlineExplorer) {
+      backdrop.classList.add("open");
+      document.documentElement.style.overflow = "hidden";
+    }
+    input.value = query;
+    requestAnimationFrame(() => input.focus());
     if (records.length || loading) { render(); return; }
     loading = true; listEl.innerHTML = '<div class="wb-command-empty">正在载入项目数据索引…</div>';
     try {
@@ -227,7 +249,7 @@
     else if (event.key === "Escape") { if (recordBackdrop.classList.contains("open")) closeRecord(); else if (backdrop.classList.contains("open")) closeSearch(); }
   });
   fetch("data/search-index.json", { cache: "no-store" }).then((response) => { if (!response.ok) throw new Error(String(response.status)); return response.json(); }).then((payload) => {
-    records = (payload.records || []).sort((a, b) => a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title)); renderKinds();
+    records = (payload.records || []).sort((a, b) => a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title)); renderKinds(); render();
     const focus = new URLSearchParams(location.search).get("focus"); if (!focus) return;
     const item = records.find((entry) => entry.id === focus); if (!item) return;
     showRecord(item);

@@ -19,7 +19,7 @@
         <span class="brand-name">IncrementLab</span>
         <span class="brand-sub">增量实验室</span>
       </a>
-      <div class="topbar-context"><span>Workspaces</span><span>/</span><b>IncrementLab</b></div>
+      <div class="topbar-context"><span>Project</span><span>/</span><b>IncrementLab</b></div>
       <div class="topbar-actions">
         <button class="cmd-trigger" type="button" aria-label="搜索项目中的真实数据"><span>搜索数据</span><kbd>Ctrl K</kbd></button>
         <a class="gh" href="https://github.com/qq3505671095-coder/incrementlab" target="_blank" rel="noopener">GitHub ↗</a>
@@ -48,7 +48,6 @@
         </dl>
       </div>
       <div class="side-bottom">
-        <a href="https://github.com/qq3505671095-coder/incrementlab/blob/main/DECISION_BRIEF.md" target="_blank" rel="noopener">一页决策简报 ↗</a>
         <a href="https://github.com/qq3505671095-coder/incrementlab/blob/main/README.md" target="_blank" rel="noopener">方法与复现说明 ↗</a>
       </div>
     </aside>
@@ -56,22 +55,21 @@
     <section class="decision-shell">
       <div class="wrap decision">
         <div class="decision-main">
-          <p class="decision-code">CASE 01 / CAUSAL EXPERIMENT</p>
+          <p class="decision-code">EXPERIMENT / CAUSAL UPLIFT</p>
           <p class="decision-source">Criteo Uplift v2.1 · 13,979,592 行随机实验 · 85% / 15%</p>
           <h1>预算只覆盖前 10%，该选哪种模型？</h1>
           <p class="decision-answer"><span class="answer-label">结论</span>整体 AUUC 偏向响应模型，但运营只看 top-K 时会得到不同选择。按验证集 top 5–30% 的平均增量选型，<strong>X-learner 在测试集 top-10% 的观测增量为 6.21pp，响应模型为 5.01pp</strong>（点估计，未计算模型差值 CI，需独立复测）。visit 是主结果，稀有 conversion 仅作次要指标；模型选择必须跟触达容量和决策目标对齐。</p>
           <div class="decision-actions">
             <button class="btn primary" data-goto="models">查看模型比较</button>
             <button class="btn" data-goto="budget">查看预算模拟</button>
-            <a href="https://github.com/qq3505671095-coder/incrementlab/blob/main/DECISION_BRIEF.md" target="_blank" rel="noopener">一页决策简报 ↗</a>
           </div>
         </div>
         <aside class="decision-board">
-          <div class="board-status"><span>证据判断</span><span class="evidence-badge">中等：候选排序待复核</span></div>
+          <div class="board-status"><span>数据状态</span><span class="evidence-badge">候选排序待复核</span></div>
           <dl>
-            <div><dt>可以怎么用</dt><dd>先确定预算覆盖比例与主目标，再选模型，并同时报告点估计、区间和随机基线。</dd></div>
-            <div><dt>不能怎么用</dt><dd>按处理分配估计的是分配效应，不等同于实际曝光效应；f0–f11 匿名，成本与价值为示意，不能承诺利润或输出可部署人群包。</dd></div>
-            <div><dt>下一步验证</dt><dd>拿到有业务含义的特征与真实成本，在独立流量上复测 top-K 策略、分组分配和校准稳定性。</dd></div>
+            <div><dt>适用场景</dt><dd>先确定预算覆盖比例与主目标，再选模型，并同时报告点估计、区间和随机基线。</dd></div>
+            <div><dt>使用限制</dt><dd>按处理分配估计的是分配效应，不等同于实际曝光效应；f0–f11 匿名，成本与价值为示意，不能承诺利润或输出可部署人群包。</dd></div>
+            <div><dt>待验证</dt><dd>拿到有业务含义的特征与真实成本，在独立流量上复测 top-K 策略、分组分配和校准稳定性。</dd></div>
           </dl>
         </aside>
       </div>
@@ -84,6 +82,7 @@
     <section class="stats wrap" id="statStrip" aria-label="核心指标"></section>
     <section class="highlights wrap" id="highlights" aria-label="核心发现"></section>
 
+    <section class="wb-explorer wrap" id="wbExplorer" aria-label="搜索项目数据"></section>
     <section class="workspace wrap" id="workspace">
       <div class="section-head">
         <div>

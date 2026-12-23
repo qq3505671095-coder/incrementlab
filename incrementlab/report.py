@@ -163,11 +163,13 @@ def build_report_and_site():
     write("experiment.json", stats)
     write("visit.json", visit)
     write("conversion.json", conv)
+    from .search_index import write_search_index
+    write_search_index(data_dir)
 
     # ---------------- Chinese report ----------------
     lines = []
     lines.append("# IncrementLab：随机实验下的 top-K 政策评估\n")
-    lines.append(f"生成日期：{meta['generatedAt']} · 在线案例：https://qq3505671095-coder.github.io/incrementlab/\n")
+    lines.append(f"生成日期：{meta['generatedAt']} · 在线项目：https://qq3505671095-coder.github.io/incrementlab/\n")
     lines.append("## 一页摘要\n")
     for h in highlights:
         lines.append(f"- **{h['title']}**：{h['body']}")
@@ -250,8 +252,7 @@ def build_report_and_site():
     readme = []
     readme.append("# IncrementLab · 增量营销与政策评估\n")
     readme.append("> 基于 Criteo 随机实验，比较有限触达容量下的 Uplift 模型与 top-K 候选策略。\n")
-    readme.append("- 在线案例：https://qq3505671095-coder.github.io/incrementlab/")
-    readme.append("- 一页决策简报：[DECISION_BRIEF.md](DECISION_BRIEF.md)")
+    readme.append("- 在线项目：https://qq3505671095-coder.github.io/incrementlab/")
     readme.append("- 术语与边界：[GLOSSARY.md](GLOSSARY.md)\n")
     readme.append("## 决策问题\n")
     readme.append(
@@ -268,7 +269,7 @@ def build_report_and_site():
     readme.append("![IncrementLab 看板截图](docs/screenshot.png)\n")
     readme.append("## 这是什么 / 不是什么\n")
     readme.append(
-        "- **是**：一个固定数据版本、可复现的因果建模与有限容量政策评估案例，展示实验体检、ATE/CATE、Qini/AUUC、top-K；ATE 与十分位提供区间，top-K 为点估计。\n"
+        "- **是**：一个固定数据版本、可复现的因果建模与有限容量政策评估项目，展示实验体检、ATE/CATE、Qini/AUUC、top-K；ATE 与十分位提供区间，top-K 为点估计。\n"
         "- **不是**：企业投放系统、可部署人群包、真实成本收益测算或独立线上验证。没有企业采用记录，也不承诺利润。\n"
         "- **为什么主结论只看 top-K**：整体 AUUC 对全量排序积分，而运营容量通常只使用头部区间；两者冲突本身就是项目最重要的模型选择判断，见 [ADR 0001](docs/adr/0001-select-by-top-k-policy-value.md)。\n"
     )

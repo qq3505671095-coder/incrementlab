@@ -1,6 +1,6 @@
 # IncrementLab：随机实验下的 top-K 政策评估
 
-生成日期：2026-12-23 · 在线案例：https://qq3505671095-coder.github.io/incrementlab/
+生成日期：2026-12-24 · 在线项目：https://qq3505671095-coder.github.io/incrementlab/
 
 ## 一页摘要
 

@@ -49,6 +49,12 @@ class IncrementLabDataTests(unittest.TestCase):
         self.assertGreater(c["ate"], 0.0005)
         self.assertGreater(c["ci_low"], 0)
         self.assertEqual(self.visit["n"]["train"] + self.visit["n"]["valid"] + self.visit["n"]["test"], 13979592)
+        from incrementlab.search_index import build_records
+        search = json.loads((DOCS / "search-index.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(build_records(DOCS)), search["total"])
+        html = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("DECISION_BRIEF.md", html)
+        self.assertNotIn("portfolio.github.io", html)
 
     def test_visit_models(self):
         v = self.visit
