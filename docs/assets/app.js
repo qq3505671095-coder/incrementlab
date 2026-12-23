@@ -345,6 +345,8 @@ async function init() {
   $$("[data-goto]").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.goto)));
   bindBudget(); simulate();
   const hash = location.hash.replace("#", "");
-  if (TABS[hash] && hash !== "overview") switchTab(hash, false);
+  const defaultTab = "budget";
+  if (TABS[hash]) switchTab(hash, false);
+  else switchTab(defaultTab, false);
 }
 init();

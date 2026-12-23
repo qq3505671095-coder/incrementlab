@@ -9,9 +9,9 @@
   <meta property="og:description" content="先确定触达容量，再比较 top-K 政策结果：Criteo 随机实验、Uplift 模型与明确证据边界。">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2333235a'/%3E%3Cpath d='M12 46 C22 44 30 30 38 20 S50 14 54 12' stroke='%23e6a23c' stroke-width='5' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='38' cy='20' r='4' fill='%23f7f2e8'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="assets/style.css">
-  <link rel="stylesheet" href="assets/brief.css">
+  <link rel="stylesheet" href="assets/workbench.css">
 </head>
-<body id="top">
+<body id="top" data-app="incrementlab">
   <header class="topbar">
     <div class="topbar-inner wrap">
       <a class="brand" href="#top" aria-label="IncrementLab 首页">
@@ -19,25 +19,46 @@
         <span class="brand-name">IncrementLab</span>
         <span class="brand-sub">增量实验室</span>
       </a>
-      <nav class="nav" aria-label="主导航">
-        <button data-tab="overview" class="active">总览</button>
-        <button data-tab="experiment">实验体检</button>
-        <button data-tab="models">模型对比</button>
-        <button data-tab="audience">候选策略</button>
-        <button data-tab="budget">预算模拟</button>
-        <button data-tab="method">方法边界</button>
-      </nav>
-      <a class="gh" href="https://github.com/qq3505671095-coder/incrementlab" target="_blank" rel="noopener">GitHub ↗</a>
+      <div class="topbar-context"><span>Workspaces</span><span>/</span><b>IncrementLab</b></div>
+      <div class="topbar-actions">
+        <button class="cmd-trigger" type="button" aria-label="快速跳转到分析视图"><span>快速跳转</span><kbd>Ctrl K</kbd></button>
+        <a class="gh" href="https://github.com/qq3505671095-coder/incrementlab" target="_blank" rel="noopener">GitHub ↗</a>
+      </div>
     </div>
   </header>
 
+  <div class="wb-shell">
+    <aside class="wb-sidebar" aria-label="分析工作区">
+      <p class="side-label">Explorer</p>
+      <nav class="nav side-nav" aria-label="主导航">
+        <button data-tab="overview">总览</button>
+        <button data-tab="experiment">实验体检</button>
+        <button data-tab="models">模型对比</button>
+        <button data-tab="audience">候选策略</button>
+        <button data-tab="budget" class="active">预算模拟</button>
+        <button data-tab="method">方法边界</button>
+      </nav>
+      <div class="side-context">
+        <h4>分析上下文</h4>
+        <dl>
+          <div><dt>数据集</dt><dd>Criteo v2.1</dd></div>
+          <div><dt>样本</dt><dd>13.98M 行</dd></div>
+          <div><dt>实验设计</dt><dd>85% / 15%</dd></div>
+          <div><dt>主指标</dt><dd>visit</dd></div>
+        </dl>
+      </div>
+      <div class="side-bottom">
+        <a href="https://github.com/qq3505671095-coder/incrementlab/blob/main/DECISION_BRIEF.md" target="_blank" rel="noopener">一页决策简报 ↗</a>
+        <a href="https://github.com/qq3505671095-coder/incrementlab/blob/main/README.md" target="_blank" rel="noopener">方法与复现说明 ↗</a>
+      </div>
+    </aside>
   <main>
     <section class="decision-shell">
       <div class="wrap decision">
         <div class="decision-main">
           <p class="decision-code">CASE 01 / CAUSAL EXPERIMENT</p>
           <p class="decision-source">Criteo Uplift v2.1 · 13,979,592 行随机实验 · 85% / 15%</p>
-          <h1>预算只覆盖前 10%，<br>该选哪种模型？</h1>
+          <h1>预算只覆盖前 10%，该选哪种模型？</h1>
           <p class="decision-answer"><span class="answer-label">结论</span>整体 AUUC 偏向响应模型，但运营只看 top-K 时会得到不同选择。按验证集 top 5–30% 的平均增量选型，<strong>X-learner 在测试集 top-10% 的观测增量为 6.21pp，响应模型为 5.01pp</strong>（点估计，未计算模型差值 CI，需独立复测）。visit 是主结果，稀有 conversion 仅作次要指标；模型选择必须跟触达容量和决策目标对齐。</p>
           <div class="decision-actions">
             <button class="btn primary" data-goto="models">查看模型比较</button>
@@ -133,6 +154,7 @@
       </div>
     </section>
   </main>
+  </div>
 
   <footer>
     <div class="foot wrap">
@@ -142,5 +164,6 @@
   </footer>
   <div id="tooltip" class="tooltip" aria-hidden="true"></div>
   <script src="assets/app.js"></script>
+  <script src="assets/workbench.js"></script>
 </body>
 </html>
