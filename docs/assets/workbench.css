@@ -536,9 +536,9 @@ footer .foot {
   .topbar { height: 52px; }
   .topbar-inner { height: 52px; padding: 0 14px; }
   .brand-mark { width: 26px !important; height: 26px !important; }
-  .cmd-trigger span { display: none; }
-  .cmd-trigger { padding: 0 8px; }
-  .cmd-trigger kbd { font-size: 9px; }
+  .cmd-trigger span { display: inline; }
+  .cmd-trigger { padding: 0 9px; }
+  .cmd-trigger kbd { display: none; }
   .wb-sidebar { top: 52px; }
   .wb-shell > main { padding: 18px 14px 36px; }
   .decision h1 { font-size: 27px !important; }
@@ -555,4 +555,53 @@ footer .foot {
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+.wb-command { width: min(700px, 100%); }
+.wb-search-head { display: flex; align-items: center; gap: 10px; padding: 0 12px 0 15px; border-bottom: 1px solid var(--wb-line); }
+.wb-search-head > svg { width: 17px; height: 17px; flex: none; color: var(--wb-accent); }
+.wb-search-head .wb-command-input { flex: 1; min-width: 0; height: 52px; padding: 0; border: 0; font-size: 13.5px; }
+.wb-search-close { flex: none; height: 28px; padding: 0 8px; border: 1px solid var(--wb-line); border-radius: 6px; background: #fff; color: var(--wb-muted); font: 9px/1 Consolas, monospace; }
+.wb-search-tools { display: flex; align-items: center; gap: 8px; padding: 8px 11px; border-bottom: 1px solid var(--wb-line); }
+.wb-search-kinds { display: flex; gap: 3px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.wb-search-kinds::-webkit-scrollbar { display: none; }
+.wb-search-kind { flex: none; height: 27px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: var(--wb-muted); font-size: 10px; }
+.wb-search-kind:hover { background: #f1f3f6; color: var(--wb-ink); }
+.wb-search-kind.active { background: var(--wb-accent); color: #fff; font-weight: 650; }
+.wb-search-count { flex: none; margin-left: auto; color: var(--wb-subtle); font: 9px/1 Consolas, monospace; white-space: nowrap; }
+.wb-search-list { max-height: min(470px, 58vh); overflow: auto; padding: 7px; }
+.wb-search-suggest { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; padding: 5px 5px 10px; color: var(--wb-subtle); font-size: 9.5px; }
+.wb-search-suggest button { padding: 3px 7px; border: 1px solid var(--wb-line); border-radius: 5px; background: #fafbfc; color: var(--wb-muted); font-size: 9.5px; }
+.wb-search-suggest button:hover { border-color: var(--wb-line-strong); color: var(--wb-accent); background: var(--wb-soft); }
+.wb-search-item { width: 100%; display: grid; grid-template-columns: 46px minmax(0, 1fr) 20px; gap: 10px; align-items: center; padding: 9px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--wb-ink); text-align: left; }
+.wb-search-item:hover, .wb-search-item[aria-selected="true"] { background: var(--wb-soft); }
+.wb-search-type { align-self: start; margin-top: 1px; padding: 2px 5px; border-radius: 4px; background: #f1f3f6; color: var(--wb-muted); font-size: 8.5px; font-weight: 650; text-align: center; }
+.wb-search-main { min-width: 0; }
+.wb-search-main b { display: block; font: 650 11.5px/1.35 "Segoe UI Variable Text", "Segoe UI", "PingFang SC", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-search-main small { display: block; margin-top: 2px; color: var(--wb-muted); font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-search-main mark { padding: 0 1px; border-radius: 2px; background: color-mix(in srgb, var(--wb-accent-2) 24%, white); color: inherit; }
+.wb-search-arrow { color: var(--wb-subtle); font-size: 12px; }
+.wb-record-backdrop { position: fixed; inset: 0; z-index: 220; display: none; background: rgba(15, 20, 28, .32); backdrop-filter: blur(3px); }
+.wb-record-backdrop.open { display: block; }
+.wb-record-panel { position: absolute; top: 0; right: 0; bottom: 0; width: min(430px, 100%); overflow: auto; padding: 25px 23px; border-left: 1px solid var(--wb-line); background: #fff; box-shadow: -24px 0 70px -35px rgba(10, 16, 28, .5); animation: wb-record-in .2s ease both; }
+@keyframes wb-record-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+.wb-record-close { position: absolute; top: 17px; right: 17px; width: 29px; height: 29px; border: 1px solid var(--wb-line); border-radius: 7px; background: #fff; color: var(--wb-muted); font-size: 16px; line-height: 1; }
+.wb-record-close:hover { color: var(--wb-ink); border-color: var(--wb-line-strong); }
+.wb-record-meta { display: flex; align-items: center; gap: 8px; padding-right: 40px; color: var(--wb-accent); font-size: 10px; font-weight: 700; }
+.wb-record-meta i { width: 3px; height: 3px; border-radius: 50%; background: var(--wb-subtle); }
+.wb-record-meta small { color: var(--wb-subtle); font-size: 10px; font-weight: 500; }
+.wb-record-title { margin: 17px 0 0; font: 680 25px/1.22 "Segoe UI Variable Display", "Segoe UI", "PingFang SC", sans-serif; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.wb-record-sub { margin: 8px 0 18px; color: var(--wb-muted); font-size: 11.5px; line-height: 1.62; }
+.wb-record-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 0; }
+.wb-record-grid div { min-width: 0; padding: 10px; border: 1px solid var(--wb-line); border-radius: 8px; background: #fafbfc; }
+.wb-record-grid dt { color: var(--wb-subtle); font-size: 9px; }
+.wb-record-grid dd { margin: 4px 0 0; color: var(--wb-ink); font-size: 11px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.wb-record-note { margin: 14px 0 0; padding: 11px 12px; border: 1px solid #eedcbd; border-radius: 8px; background: #fff8eb; color: #755a29; font-size: 10px; line-height: 1.6; }
+.wb-record-action { width: 100%; height: 40px; margin-top: 15px; border: 0; border-radius: 8px; background: var(--wb-accent); color: #fff; font: 650 11.5px/1 "Segoe UI Variable Text", "Segoe UI", "PingFang SC", sans-serif; }
+.wb-record-action:hover { filter: brightness(.94); }
+@media (max-width: 680px) {
+  .wb-command-backdrop { padding: 0; }
+  .wb-command { width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; }
+  .wb-search-list { max-height: calc(100vh - 127px); }
+  .wb-record-panel { top: auto; left: 0; right: 0; bottom: 0; width: 100%; max-height: 86vh; border-left: 0; border-top: 1px solid var(--wb-line); border-radius: 14px 14px 0 0; padding: 22px 16px; }
+  .wb-record-grid { grid-template-columns: 1fr; }
 }
