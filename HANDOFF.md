@@ -16,7 +16,8 @@
 - 模型选择：用验证集 top 5%/10%/15%/20%/30% 平均 uplift（不是整体 AUUC 选模型）。visit 选 **X-learner**（验证均值 5.61pp vs 响应 4.40pp / T 5.34pp）；conversion 选响应模型（验证均值见 JSON）。
 - 测试集 top-K（visit，X-learner）：top-5% 9.10pp（9,104/10 万；随机 1.04pp 的 8.7×）、top-10% 6.21pp、top-20% 3.91pp、top-30% 2.91pp。
 - 反直觉点：整体 AUUC（每 10 万）响应 737.9 > T 718.2 > X 701.1（随机 520.6），但 top-10% 运营值 X 6.21pp > 响应 5.01pp；报告里解释“模型选择要跟预算容量对齐”。
-- `per100k` 为“该组全部被触达”的处理等价值（Qini 的 inc / nt × 10 万）；随机对照用 ATE；预算模拟器用 `budget` / `budget_response` 预计算表插值。
+- `per100k` 为处理等价的政策结果尺度（Qini 的 inc / nt × 10 万），假设选中目标全部进入处理分配；随机对照用 ATE；预算模拟器用 `budget` / `budget_response` 预计算表插值。主分析按 `treatment` 分配估计，`exposure` 仅记录实际曝光，二者不混写。
+- 2026-12-23 重塑：首屏改为容量约束下的候选策略比较；明确 top-K 是测试集点估计，6.21pp 与 5.01pp 的差没有模型差值 CI；conversion 仅作稀疏次要指标（绝对 CI 更窄，但相对不确定性更大）；policy result 与示意 net policy value 已分开。
 - 十分位为“实验组/对照组内分别按 score 排序后合成”，decile 1 = 最高增量（D1 约 7.44pp，D10 约 0.07pp，CI 含 0）；当前数据未发现显著负向“沉睡者”。
 - 分群表是测试集探索性分组（匿名特征 f0–f11），不是新数据外验证，也不能直接当业务人群标签。
 

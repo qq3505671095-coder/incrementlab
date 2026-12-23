@@ -5,7 +5,7 @@ from . import pipeline
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="incrementlab", description="IncrementLab · Criteo uplift & budget allocation")
+    parser = argparse.ArgumentParser(prog="incrementlab", description="IncrementLab · Criteo uplift & top-K policy evaluation")
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ["download", "build", "models", "report", "test", "all"]:
         sub.add_parser(name)

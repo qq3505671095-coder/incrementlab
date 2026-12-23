@@ -85,6 +85,10 @@ class IncrementLabDataTests(unittest.TestCase):
         meta = json.loads((DOCS / "meta.json").read_text(encoding="utf-8"))
         self.assertEqual(len(meta["highlights"]), 4)
         self.assertEqual(meta["visit"]["bestModel"], self.visit["best_model"])
+        self.assertIn("进入处理分配", meta["method"]["uplift"])
+        self.assertIn("处理等价", meta["method"]["topk"])
+        self.assertIn("相对事件率", meta["method"]["conversion"])
+        self.assertNotIn("区间更宽", meta["method"]["conversion"])
 
 
 if __name__ == "__main__":

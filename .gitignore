@@ -6,4 +6,5 @@ __pycache__/
 .tmp/
 *.log
 data/processed/*.parquet
+CAREER_PREP.md
 

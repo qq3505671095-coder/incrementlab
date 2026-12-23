@@ -6,11 +6,11 @@ const MC = { response: "响应模型", t_learner: "T-learner", x_learner: "X-lea
 const COLORS = { response: "#4b3a86", t_learner: "#c95a4a", x_learner: "#d9962e", random: "#9a94a8" };
 
 const TABS = {
-  overview: { kicker: "OVERVIEW", title: "总览", hint: "从随机实验到 Uplift 模型，再到可调预算分配。" },
+  overview: { kicker: "OVERVIEW", title: "决策摘要", hint: "先看触达容量与模型选择，再看证据和边界。" },
   experiment: { kicker: "EXPERIMENT", title: "实验体检", hint: "先确认分组干净、ATE 为正，再谈个体差异。" },
   models: { kicker: "MODELS", title: "模型对比", hint: "响应 / T-learner / X-learner：整体 AUUC 与 top-K 运营值可能选出不同模型。" },
-  audience: { kicker: "AUDIENCE", title: "人群策略", hint: "预测 uplift 的十分位与特征分群：增量集中在谁身上？" },
-  budget: { kicker: "BUDGET", title: "预算模拟", hint: "给定可触达比例、单次成本与结果价值，算净收益与对照组。" },
+  audience: { kicker: "AUDIENCE", title: "候选策略", hint: "预测 uplift 的十分位与匿名特征区间；用于形成下一轮假设。" },
+  budget: { kicker: "BUDGET", title: "预算情景", hint: "改变触达比例、单次成本与结果价值，观察选择如何变化。" },
   method: { kicker: "METHOD", title: "方法边界", hint: "指标定义、模型选择规则与外部效度。" },
 };
 
@@ -51,7 +51,8 @@ function policyRow(res, k, model) {
 /* ---------- hero ---------- */
 function renderHero() {
   const m = state.meta, s = m.stats, ev = m.experiment.ateVisit, v = m.visit;
-  $("#heroFoot").innerHTML = `<span><b>${int(s.n)}</b> 行实验数据</span><span><b>${pct(s.treatedShare, 0)}</b> 实验组</span><span><b>${pp(ev.ate)}</b> 访问 ATE</span><span><b>${pp(v.top05.uplift, 1)}</b> top-5% 增量</span>`;
+  const heroFoot = $("#heroFoot");
+  if (heroFoot) heroFoot.innerHTML = `<span><b>${int(s.n)}</b> 行实验数据</span><span><b>${pct(s.treatedShare, 0)}</b> 实验组</span><span><b>${pp(ev.ate)}</b> 访问 ATE</span><span><b>${pp(v.top05.uplift, 1)}</b> top-5% 增量</span>`;
   const stats = [
     [int(s.n), "", "随机实验用户", `${int(s.testN)} 行测试集 · ${int(s.testTreated)} 实验组 / ${int(s.testControl)} 对照组`],
     [pp(ev.ate), "", "全量 ATE（visit）", `访问率 ${pct(ev.treated_rate)} vs ${pct(ev.control_rate)} · 相对 ${pct(ev.relative_lift, 1)}`],
@@ -67,8 +68,8 @@ function renderHero() {
 function renderOverview() {
   const m = state.meta, v = m.visit, ev = m.experiment.ateVisit;
   $("#step1").textContent = `${int(m.stats.n)} 名用户随机分成 ${pct(m.stats.treatedShare, 0)} 实验组 / ${pct(1 - m.stats.treatedShare, 0)} 对照组。测试集访问率 ${pct(ev.treated_rate)} vs ${pct(ev.control_rate)}，ATE ${pp(ev.ate)}（95% CI [${pp(ev.ci_low)}, ${pp(ev.ci_high)}]）；12 个特征最大 |SMD| 仅 ${num(m.experiment.maxAbsSmd, 3)}，分组干净。`;
-  $("#step2").textContent = `响应模型、T-learner、X-learner 同台对比。整体 AUUC 更偏爱响应模型（${v.auucNorm.response} vs ${v.auucNorm.x_learner}），但业务只覆盖 top-K：按验证集 top 5–30% 平均 uplift，选出 ${MC[v.bestModel]}（${pp(v.policyValid[v.bestModel].avg_5_30)} vs 响应 ${pp(v.policyValid.response.avg_5_30)}）。`;
-  $("#step3").textContent = `在测试集上，${MC[v.bestModel]} 的 top-5% 观测 uplift 为 ${pp(v.top05.uplift)}（随机 ${pp(v.top05Random.uplift)}，约 ${num(v.top05.uplift / v.top05Random.uplift, 1)}×）；top-20% 为 ${pp(v.top20.uplift)}。预算模拟器把 uplift、触达容量、单次成本与每次结果价值接成净收益。`;
+  $("#step2").textContent = `响应模型、T-learner、X-learner 同台对比。整体 AUUC 更偏爱响应模型（${v.auucNorm.response} vs ${v.auucNorm.x_learner}），但有限容量只使用 top-K：按验证集 top 5–30% 平均 uplift，选出 ${MC[v.bestModel]}（${pp(v.policyValid[v.bestModel].avg_5_30)} vs 响应 ${pp(v.policyValid.response.avg_5_30)}）。`;
+  $("#step3").textContent = `在测试集上，${MC[v.bestModel]} 的 top-5% 观测 uplift 为 ${pp(v.top05.uplift)}（随机 ${pp(v.top05Random.uplift)}，约 ${num(v.top05.uplift / v.top05Random.uplift, 1)}×）；top-20% 为 ${pp(v.top20.uplift)}。这些是点估计，未计算模型差值或 top-K 区间，需独立实验复测。预算情景把 uplift、触达容量、示意成本与结果价值放在一起做敏感性分析。`;
 
   const ks = [0.05, 0.10, 0.15, 0.20, 0.30, 0.50];
   const rows = ks.map((k) => {
@@ -78,13 +79,13 @@ function renderOverview() {
     return `<tr><td><b>top-${Math.round(k * 100)}%</b></td><td>${int(b.selected ?? b.n_target)}</td><td>${pp(b.uplift)}</td><td><b>${int(b.per100k)}</b></td><td>${pp(r.uplift)}</td><td><span class="tag good">${num(b.uplift / r.uplift, 1)}×</span></td><td style="width:22%"><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, (b.per100k / maxPer) * 100)}%;background:linear-gradient(90deg,#f0b35a,#d9962e)"></div></div></td></tr>`;
   }).join("");
   $("#overviewPolicyTable").innerHTML = `<div class="table-scroll"><table class="table"><thead><tr><th>覆盖比例</th><th>触达人数</th><th>观测 uplift</th><th>每 10 万目标增量</th><th>随机 uplift</th><th>倍数</th><th>相对规模</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-  $("#overviewPolicyNote").textContent = `per100k 口径：若目标组全部被触达，每 10 万人的增量访问次数。${MC[v.bestModel]} 按验证集 top 5–30% 平均 uplift 选出；测试集只用于最终报告。`;
+  $("#overviewPolicyNote").textContent = `per100k 是处理等价尺度：假设选中目标全部进入处理分配时，每 10 万目标的增量访问。${MC[v.bestModel]} 按验证集 top 5–30% 平均 uplift 选出；测试集只用于最终报告。top-K 为点估计，无模型差值 CI。`;
 
   const x10 = policyRow(state.visit, 0.10, "x_learner"), r10 = policyRow(state.visit, 0.10, "response");
   $("#overviewTakeaways").innerHTML = `
-    <div class="takeaway"><b>① 随机实验很干净</b><span>13.98M 行、85/15 分组；访问 ATE ${pp(ev.ate)}（CI [${pp(ev.ci_low)}, ${pp(ev.ci_high)}]），12 个特征最大 |SMD| = ${num(m.experiment.maxAbsSmd, 3)}，说明“广告确实带来了增量”。</span></div>
-    <div class="takeaway"><b>② 增量高度集中</b><span>top-5% 观测 uplift ${pp(v.top05.uplift)} → top-20% ${pp(v.top20.uplift)} → 全量 ATE ${pp(ev.ate)}；头部 ${pp(v.top05.uplift)} 是随机投放的 ${num(v.top05.uplift / v.top05Random.uplift, 1)} 倍。</span></div>
-    <div class="takeaway"><b>③ 响应 ≠ 增量，AUUC ≠ 运营值</b><span>整体 AUUC 响应模型更高（${v.auucNorm.response} vs ${v.auucNorm.x_learner}），但 top-10% 观测 uplift 是 ${pp(x10.uplift)} vs ${pp(r10.uplift)}。模型选择要跟运营容量对齐。</span></div>`;
+    <div class="takeaway"><b>① 处理分配的平均效应为正</b><span>13.98M 行、85/15 分组；访问 ATE ${pp(ev.ate)}（CI [${pp(ev.ci_low)}, ${pp(ev.ci_high)}]），12 个特征最大 |SMD| = ${num(m.experiment.maxAbsSmd, 3)}。这是分配效应，不等同于实际曝光效应。</span></div>
+    <div class="takeaway"><b>② 头部排序提高观测增量</b><span>top-5% 观测 uplift ${pp(v.top05.uplift)} → top-20% ${pp(v.top20.uplift)} → 全量 ATE ${pp(ev.ate)}；头部 ${pp(v.top05.uplift)} 是相同容量随机投放的 ${num(v.top05.uplift / v.top05Random.uplift, 1)} 倍。</span></div>
+    <div class="takeaway"><b>③ 响应 ≠ 增量，AUUC ≠ 运营值</b><span>整体 AUUC 响应模型更高（${v.auucNorm.response} vs ${v.auucNorm.x_learner}），但 top-10% 观测 uplift 点估计是 ${pp(x10.uplift)} vs ${pp(r10.uplift)}（无差值 CI）。模型选择要跟运营容量对齐。</span></div>`;
 }
 
 /* ---------- experiment ---------- */
@@ -101,7 +102,7 @@ function renderExperiment() {
       <div class="ate-card"><div class="k">主要结果 · visit</div><div class="v">${pp(v.ate)}</div><div class="ci">95% CI [${pp(v.ci_low)}, ${pp(v.ci_high)}]</div><div class="d">实验组 ${pct(v.treated_rate)} vs 对照组 ${pct(v.control_rate)} · 相对提升 ${pct(v.relative_lift, 1)}</div></div>
       <div class="ate-card secondary"><div class="k">次要结果 · conversion</div><div class="v">${pp(c.ate, 3)}</div><div class="ci">95% CI [${pp(c.ci_low, 3)}, ${pp(c.ci_high, 3)}]</div><div class="d">实验组 ${pct(c.treated_rate, 3)} vs 对照组 ${pct(c.control_rate, 3)} · 相对提升 ${pct(c.relative_lift, 1)}</div></div>
     </div>`;
-  $("#ateNote").textContent = "ATE = 实验组结果率 − 对照组结果率；区间为正态近似。conversion 为稀有事件（约 0.2–0.3%），区间更宽、仅作次要参考。";
+  $("#ateNote").textContent = "ATE = 实验组结果率 − 对照组结果率；区间为正态近似。conversion 为稀有事件（约 0.2–0.3%），绝对 CI 窄于 visit（约 0.035pp vs 0.148pp），但正例稀疏、相对不确定性更大，仅作次要参考。";
 
   const bal = e.balance, maxAbs = Math.max(...bal.map((b) => Math.abs(b.smd)));
   const W = 720, rowH = 27, T = 10, L = 58, R = 190, H = T + bal.length * rowH + 26;
@@ -247,7 +248,7 @@ function simulate() {
     ["响应模型", r, ""],
     ["随机投放（全量 ATE）", rnd, ""],
   ].map(([name, x, cls]) => x ? `<div class="box ${cls}"><div class="name">${name}</div><div class="val">${signedInt(x.net)}</div><div class="sub">增量${d.label} ${int(x.inc)} 次 · 成本 ${int(x.cost)} 元</div></div>` : "").join("");
-  $("#simNote").textContent = `口径：per100k = 若目标组全部被触达、每 10 万人的增量${d.label}；净收益 = 增量${d.label} × 每次${d.label}价值 − 目标人数 × 单次触达成本。默认成本/价值只是演示假设，不是 Criteo 的真实商业参数。${sim.outcome === "conversion" ? " conversion 为稀有事件，区间更宽，预算结果只作参考。" : ""}`;
+  $("#simNote").textContent = `口径：per100k 是处理等价尺度，假设选中目标全部进入处理分配时每 10 万目标的增量${d.label}；情景净价值 = 增量${d.label} × 每次${d.label}价值 − 目标人数 × 单次触达成本。默认成本/价值只是示意假设，不是 Criteo 的真实商业参数，也不是收益预测。${sim.outcome === "conversion" ? " conversion 为稀有事件，正例稀疏、相对不确定性更大，预算结果只作参考。" : ""}`;
   // chart: net value vs K for current cost/value
   const W = 640, H = 250, L = 58, R = 18, T = 18, B = 36;
   const ks = [], bestLine = [], respLine = [], rndLine = [];
@@ -265,7 +266,7 @@ function simulate() {
   const ymax = Math.max(1, ...all) * 1.12, ymin = Math.min(0, ...all) * 1.15;
   const x = (kk) => L + ((kk - 2) / 48) * (W - L - R);
   const y = (val) => T + (1 - (val - ymin) / (ymax - ymin)) * (H - T - B);
-  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="净收益 vs 覆盖比例">`;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="情景净价值 vs 覆盖比例">`;
   for (let i = 0; i <= 4; i++) { const val = ymin + ((ymax - ymin) * i) / 4; s += `<line x1="${L}" x2="${W - R}" y1="${y(val)}" y2="${y(val)}" class="grid-line"/><text x="${L - 7}" y="${y(val) + 3}" text-anchor="end" class="axis-text">${Math.round(val / 1000)}k</text>`; }
   [2, 10, 20, 30, 40, 50].forEach((kk) => { s += `<text x="${x(kk)}" y="${H - B + 16}" text-anchor="middle" class="axis-text">${kk}%</text>`; });
   if (ymin < 0) s += `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="rgba(36,31,48,.35)" stroke-width="1"/>`;
@@ -275,7 +276,7 @@ function simulate() {
   });
   s += `<line x1="${x(sim.k)}" x2="${x(sim.k)}" y1="${T}" y2="${H - B}" stroke="rgba(36,31,48,.38)" stroke-dasharray="3 4"/>`;
   s += `<circle cx="${x(sim.k)}" cy="${y(b ? b.net : 0)}" r="5" fill="${COLORS[res.best_model]}" stroke="#fffdf8" stroke-width="1.6"/>`;
-  s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" class="axis-title">可触达比例 K（测试集口径）</text><text x="14" y="${(T + H - B) / 2}" text-anchor="middle" class="axis-title" transform="rotate(-90 14 ${(T + H - B) / 2})">净收益（元，示意）</text></svg>`;
+  s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" class="axis-title">可触达比例 K（测试集口径）</text><text x="14" y="${(T + H - B) / 2}" text-anchor="middle" class="axis-title" transform="rotate(-90 14 ${(T + H - B) / 2})">情景净价值（元，示意）</text></svg>`;
   $("#simChart").innerHTML = s;
 }
 function bindBudget() {
