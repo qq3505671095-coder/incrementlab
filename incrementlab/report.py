@@ -107,7 +107,7 @@ def build_report_and_site():
 
     meta = {
         "generatedAt": time.strftime("%Y-%m-%d", time.localtime()),
-        "title": "IncrementLab · 增量营销与政策评估",
+        "title": "IncrementLab · 增量实验台",
         "stats": {
             "n": stats["n_total"],
             "treatedShare": stats["by_split"]["test"]["treated_share"],
@@ -147,12 +147,12 @@ def build_report_and_site():
         "method": {
             "ate": "主 estimand 是 treatment 随机分配效应：测试集处理分配组结果率 − 对照组结果率，并给出正态近似 95% CI；exposure 只记录实际曝光，不替代处理分配。",
             "uplift": "个体 uplift 估计：同一单元在“进入处理分配”与“留在对照分配”两个潜在条件下的结果率之差。增量 ≠ 响应概率，也不等同于实际曝光效应。",
-            "topk": "把所有测试用户按得分排序并取前 K%：观测 uplift = 该子集处理分配组结果率 − 对照组结果率；per100k 是处理等价的政策结果尺度，把选中组增量按处理人数标准化到 10 万，不含成本/价值，也不表示全员实际曝光。",
+            "topk": "把所有测试用户按得分排序并取前 K%：观测 uplift = 该子集处理分配组结果率 − 对照组结果率；per100k 是处理等价的策略结果尺度，把选中组增量按处理人数标准化到 10 万，不含成本/价值，也不表示全员实际曝光。",
             "qini": "Qini 曲线：按得分累计的增量结果；AUUC 为曲线下面积（这里按每 10 万样本标准化）。整体 AUUC 与 top-K 运营值可能选出不同模型。",
             "selection": "模型选择使用验证集的 top 5%/10%/15%/20%/30% 平均 uplift（对齐运营容量），测试集只用于最终报告；随机切分按 70/15/15，固定种子。top-K 结果是点估计，项目没有计算模型差值 CI，需独立实验复测。",
             "conversion": "conversion 为稀疏次要结果（约 0.2–0.3%），单独建模。ATE 的绝对 CI 宽度约 0.035pp，小于 visit 的 0.148pp，但相对事件率和效应量的不确定性更大，解释需谨慎。",
-            "policyResult": "Policy result 是给定容量 K 下选中子集的结果增量（top-K uplift / per100k），只描述容量约束内的观测结果，不含成本或价值假设。",
-            "netPolicyValue": "Net policy value 是在实验台示意假设下，用 policy result 乘以每次结果价值、再减去目标人数乘单次触达成本得到的情景净价值；它不是观察到的商业结果或利润。",
+            "policyResult": "策略结果（Policy result）是给定容量 K 下选中子集的结果增量（top-K uplift / per100k），只描述容量约束内的观测结果，不含成本或价值假设。",
+            "netPolicyValue": "情景净价值（Net policy value）是在实验台示意假设下，用策略结果乘以每次结果价值、再减去目标人数乘单次触达成本得到的情景净价值；它不是观察到的商业结果或利润。",
         },
     }
 
@@ -166,7 +166,7 @@ def build_report_and_site():
 
     # ---------------- Chinese report ----------------
     lines = []
-    lines.append("# IncrementLab：随机实验下的 top-K 政策评估\n")
+    lines.append("# IncrementLab：随机实验下的 top-K 策略评估\n")
     lines.append(f"生成日期：{meta['generatedAt']} · 在线项目：https://qq3505671095-coder.github.io/incrementlab/\n")
     lines.append("## 一页摘要\n")
     for h in highlights:
@@ -218,7 +218,7 @@ def build_report_and_site():
     for s in seg_top:
         lines.append(f"| {s['feature']} ≤ {s['high']:.2f}（Q{s['bin']}） | {s['n']:,} | {_pct(s['treated_rate'])} | {_pct(s['control_rate'])} | {_pp(s['uplift'], 2)} | [{_pp(s['ci_low'], 2)}, {_pp(s['ci_high'], 2)}] |")
     lines.append(
-        "\n- **Policy result 与 net policy value 分开**：policy result 是容量 K 下选中子集的结果增量（top-K uplift / per100k），不含成本价值；net policy value 才在示意假设下计算："
+        "\n- **策略结果与情景净价值分开**：策略结果（policy result）是容量 K 下选中子集的结果增量（top-K uplift / per100k），不含成本价值；情景净价值（net policy value）才在示意假设下计算："
         "K×N×uplift×v − K×N×c。默认参数不是 Criteo 的真实商业参数，也不是收益预测。\n"
     )
     ex = top20
@@ -232,7 +232,7 @@ def build_report_and_site():
     lines.append("## 5. 方法、产品与复现\n")
     lines.append(
         "- **模型**：响应模型（只看实验组结果）、T-learner（实验组/对照组各一个 LightGBM 分类器，差值即 uplift）、X-learner（先用两个结果模型构造插补效应，再用两个 LightGBM 回归器估计）；验证集同时报告 AUUC 与 top-K 运营值。\n"
-        "- **产品**：五个工作台入口——实验台（实验体检 + 容量控制 + Qini + top-K）、模型对比、人群策略（十分位 + 特征区间）、预算模拟（可调 K/成本/结果价值，访问与转化切换）、方法。\n"
+        "- **产品**：候选策略主从评审台——左侧列三个候选策略及其验证均值/测试 top-K 读数，右侧是所选策略的 Qini、top-K 详细表与十分位/特征区间；顶部常驻结果口径、触达容量与口径视角（默认 top-K 验证口径，可切整体 AUUC 视角）；另有实验体检、预算压力、方法与数据三个视图，以及下一轮样本量/功效计算与 Markdown 评审 memo 导出。\n"
         "- **工程**：`download → build → models → report → test`；大文件（311MB gzip、Parquet）不入库，固定 revision 与 SHA256；`python -m incrementlab all` 可复现。\n"
     )
     lines.append("## 6. 局限\n")
@@ -254,11 +254,12 @@ def build_report_and_site():
     readme.append("- 术语与边界：[GLOSSARY.md](GLOSSARY.md)\n")
     readme.append("## 工具做什么\n")
     readme.append(
-        "- **实验台**：随机实验体检（样本量、85/15 分配、12 特征最大 |SMD|）+ 结果/容量/候选策略控制；Qini 曲线、当前容量读数与 top-K 表同步更新。\n"
-        "- **模型对比**：visit / conversion 切换；响应模型、T-learner、X-learner 的 AUUC、验证均值、测试 top-K 并排比较。\n"
-        "- **人群策略**：十分位柱状图与 CI、十分位明细、匿名特征区间候选；不是可部署人群包。\n"
-        "- **预算模拟**：可调触达比例、单次触达成本、单次结果价值；分开显示 policy result 与情景净价值。\n"
-        "- **方法**：ATE/CATE、treatment 分配 vs exposure、Qini/AUUC、top-K、净价值假设与数据边界。\n"
+        "- **评审台**：顶部常驻结果口径（visit / conversion）、触达容量（5%–50%）与口径视角（默认 top-K 验证口径，可切整体 AUUC 视角）；左侧列响应模型 / T-learner / X-learner 三个候选策略及关键读数，右侧展示所选策略在容量内的证据（Qini、top-K 表、十分位与匿名特征区间）。\n"
+        "- **实验体检**：随机实验体检（样本量、85/15 分配、12 特征最大 |SMD|）、visit 与 conversion 的 ATE 及 95% CI。\n"
+        "- **预算压力**：可调触达比例、单次触达成本、单次结果价值；分开显示策略结果与情景净价值。\n"
+        "- **下一轮验证设计**：给定基线率、最小可检测提升、α、功效与处理占比，估算所需总样本与两组规模；仅作设计参考。\n"
+        "- **导出**：按当前状态生成 Markdown 评审 memo（口径/容量/所选策略/视角/关键读数/冲突/预算假设/局限），并提供打印/PDF 样式。\n"
+        "- **方法与数据**：ATE/CATE、处理分配 vs 实际曝光、Qini/AUUC、top-K、情景净价值假设、术语与数据边界。\n"
     )
     readme.append("## 要回答的问题\n")
     readme.append(
@@ -268,20 +269,21 @@ def build_report_and_site():
     readme.append("## 结论\n")
     readme.append(f"- **随机实验**：主 estimand 是 treatment 分配效应。测试集 visit 结果率 {_pct(ate_v['treated_rate'])} vs {_pct(ate_v['control_rate'])}，ATE **+{_pp(ate_v['ate'])}**（95% CI [{_pp(ate_v['ci_low'])}, {_pp(ate_v['ci_high'])}]，相对 +{_pct(ate_v['relative_lift'], 1)}）；12 个特征最大 |SMD| = {stats['max_abs_smd']:.3f}。`exposure` 仅记录实际曝光。\n")
     readme.append(f"- **模型选择**：按验证集 top 5–30% 平均访问 uplift 的点估计选出 **{MODEL_CN[best]}**（{_pp(visit['policy_valid'][best]['avg_5_30'])}，响应模型 {_pp(visit['policy_valid']['response']['avg_5_30'])}，T-learner {_pp(visit['policy_valid']['t_learner']['avg_5_30'])}）；这是候选模型选择，不是模型差值已经显著。\n")
-    readme.append(f"- **Top-K 政策结果**：测试集上 top-5% 观测 uplift 点估计 **{_pp(top05['uplift'], 2)}**（随机 {_pp(rand05['uplift'], 2)}，约 {top05['uplift']/rand05['uplift']:.1f}×）；top-10% {_pp(top10['uplift'], 2)}；top-20% {_pp(top20['uplift'], 2)}。项目没有 top-K 或模型差值 CI，需独立实验复测。\n")
+    readme.append(f"- **Top-K 策略结果**：测试集上 top-5% 观测 uplift 点估计 **{_pp(top05['uplift'], 2)}**（随机 {_pp(rand05['uplift'], 2)}，约 {top05['uplift']/rand05['uplift']:.1f}×）；top-10% {_pp(top10['uplift'], 2)}；top-20% {_pp(top20['uplift'], 2)}。项目没有 top-K 或模型差值 CI，需独立实验复测。\n")
     readme.append(f"- **口径冲突**：整体 AUUC（每 10 万样本）响应模型 {auuc_norm['response']} 高于 X-learner {auuc_norm['x_learner']}；但 top-10% 访问 uplift 点估计中 X-learner 为 {_pp(x10['uplift'], 2)}、响应模型为 {_pp(resp10['uplift'], 2)}。这是候选策略点估计差，不能称为显著确认。\n")
     readme.append(f"- **次要结果 conversion**：发生率仅约 0.2%–0.3%，单独建模；ATE +{_pp(ate_c['ate'])}，95% CI [{_pp(ate_c['ci_low'])}, {_pp(ate_c['ci_high'])}]。其绝对 CI 宽 {_pp(ate_c['ci_high'] - ate_c['ci_low'], 3)}，窄于 visit 的 {_pp(ate_v['ci_high'] - ate_v['ci_low'], 3)}，但正例稀疏、相对不确定性更大。\n")
     readme.append(f"- **探索性区间**：最高增量特征区间（{seg_top[0]['feature']} Q1）观测 uplift {_pp(seg_top[0]['uplift'], 2)}，最低区间（{seg_bottom[0]['feature']} Q{seg_bottom[0]['bin']}）仅 {_pp(seg_bottom[0]['uplift'], 2)}；它们只是下一轮假设，不是部署人群规则。\n")
     readme.append("![IncrementLab 增量实验台截图](docs/screenshot.png)\n")
     readme.append("## 文档与决策\n")
     readme.append(
-        "- [GLOSSARY.md](GLOSSARY.md)：处理分配、Uplift、top-K、Qini/AUUC 与 policy result 的术语。\n"
-        "- [docs/adr/0001-select-by-top-k-policy-value.md](docs/adr/0001-select-by-top-k-policy-value.md)：按 top-K 政策值而不是整体 AUUC 选模型。\n"
+        "- [GLOSSARY.md](GLOSSARY.md)：处理分配、Uplift、候选策略、top-K、Qini/AUUC 与策略结果的术语。\n"
+        "- [docs/adr/0001-select-by-top-k-policy-value.md](docs/adr/0001-select-by-top-k-policy-value.md)：按 top-K 策略值而不是整体 AUUC 选模型。\n"
         "- [docs/adr/0002-experiment-bench-and-budget-scenario.md](docs/adr/0002-experiment-bench-and-budget-scenario.md)：实验台把观测结果、成本价值假设分开。\n"
+        "- [docs/adr/0003-candidate-strategy-review-workbench.md](docs/adr/0003-candidate-strategy-review-workbench.md)：候选策略主从评审台、口径视角与验证设计。\n"
     )
     readme.append("## 这是什么 / 不是什么\n")
     readme.append(
-        "- **是**：一个固定数据版本、可复现的因果建模与有限容量政策评估项目，展示实验体检、ATE/CATE、Qini/AUUC、top-K；ATE 与十分位提供区间，top-K 为点估计。\n"
+        "- **是**：一个固定数据版本、可复现的因果建模与有限容量策略评估项目，展示实验体检、ATE/CATE、Qini/AUUC、top-K；ATE 与十分位提供区间，top-K 为点估计。\n"
         "- **不是**：企业投放系统、可部署人群包、真实成本收益测算或独立线上验证。没有企业采用记录，也不承诺利润。\n"
         "- **为什么主结论只看 top-K**：整体 AUUC 对全量排序积分，而运营容量通常只使用头部区间；两者冲突本身就是项目最重要的模型选择判断，见 [ADR 0001](docs/adr/0001-select-by-top-k-policy-value.md)。\n"
     )
@@ -291,7 +293,7 @@ def build_report_and_site():
         "- 可以逐项检查 ATE 区间、SMD、十分位区间与外部效度，再提出下一轮验证问题。\n"
         "- 不能把匿名 `f0–f11` 特征区间直接翻译成年龄、消费力等人群标签，也不能把示意成本算出的金额当作商业收益。\n"
         "- 按 `treatment` 估计的是进入处理分配的效应；`exposure` 记录实际曝光，两者不应混写。\n"
-        "- **Policy result ≠ net policy value**：policy result 是容量下的结果增量；net policy value 才再乘结果价值并减去触达成本，只在示意假设下成立。\n"
+        "- **策略结果 ≠ 情景净价值**：策略结果是容量下的结果增量；情景净价值才再乘结果价值并减去触达成本，只在示意假设下成立。\n"
         "- top-K uplift 是测试集点估计；没有计算 top-K 或模型差值 CI（十分位有 CI），不能称 6.21pp 对 5.01pp 已显著；需独立流量或线上实验复核。\n"
     )
     readme.append("## 快速开始\n")

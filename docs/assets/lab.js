@@ -3,23 +3,27 @@
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
-  const MC = { response: "响应模型", t_learner: "T-learner", x_learner: "X-learner", random: "随机投放" };
-  const COLORS = { response: "#4c3a86", t_learner: "#2d7c82", x_learner: "#c58a2d", random: "#9a94a8" };
+
   const MODELS = ["response", "t_learner", "x_learner"];
+  const MC = { response: "响应模型", t_learner: "T-learner", x_learner: "X-learner", random: "随机投放" };
+  const COLORS = { response: "#4b3a86", t_learner: "#2d7c82", x_learner: "#b57d20", random: "#9a94a8" };
   const KS = [0.05, 0.10, 0.15, 0.20, 0.30, 0.50];
+  const OUTCOME_CN = { visit: "访问", conversion: "转化" };
+  const Z_ALPHA = { "0.05": 1.959963984540054, "0.10": 1.6448536269514722 };
+  const Z_POWER = { "0.80": 0.8416212335729143, "0.90": 1.2815515655446004 };
 
   const state = {
     meta: null,
     experiment: null,
     visit: null,
     conversion: null,
-    view: "lab",
-    labOutcome: "visit",
-    labK: 0.10,
-    labModel: "auto",
-    modelOutcome: "visit",
-    audienceOutcome: "visit",
-    budget: { outcome: "visit", k: 10, cost: 0.5, value: 20 },
+    view: "review",
+    outcome: "visit",
+    k: 0.10,
+    lens: "topk",
+    userModel: null,
+    validation: { outcome: null, baseline: "", mde: "", alpha: "0.05", power: "0.80", share: "0.50" },
+    budget: { outcome: "visit", k: 10, cost: 0.5, value: 20, _lastOutcome: null },
   };
 
   const esc = (value) =>
@@ -29,12 +33,13 @@
       ">": "&gt;",
       '"': "&quot;",
       "'": "&#39;",
-    }[char]));
-  const int = (value) => {
+    })[char]);
+
+  const fmtInt = (value) => {
     if (value === null || value === undefined || Number.isNaN(Number(value))) return "—";
     return Math.round(Number(value)).toLocaleString("en-US");
   };
-  const num = (value, digits = 2) => {
+  const fmtNum = (value, digits = 2) => {
     if (value === null || value === undefined || Number.isNaN(Number(value))) return "—";
     return Number(value).toFixed(digits);
   };
@@ -48,8 +53,8 @@
   };
   const signedInt = (value) => {
     if (value === null || value === undefined || Number.isNaN(Number(value))) return "—";
-    const n = Number(value);
-    return `${n > 0 ? "+" : ""}${Math.round(n).toLocaleString("en-US")}`;
+    const number = Number(value);
+    return `${number > 0 ? "+" : ""}${Math.round(number).toLocaleString("en-US")}`;
   };
   const debounce = (fn, delay = 120) => {
     let timer = null;
@@ -65,13 +70,13 @@
     const rect = tip.getBoundingClientRect();
     let x = event.clientX + 14;
     let y = event.clientY + 14;
-    if (x + rect.width > innerWidth - 8) x = event.clientX - rect.width - 14;
-    if (y + rect.height > innerHeight - 8) y = event.clientY - rect.height - 14;
+    if (x + rect.width > window.innerWidth - 8) x = event.clientX - rect.width - 14;
+    if (y + rect.height > window.innerHeight - 8) y = event.clientY - rect.height - 14;
     tip.style.left = `${Math.max(6, x)}px`;
     tip.style.top = `${Math.max(6, y)}px`;
   }
   document.addEventListener("mouseover", (event) => {
-    const node = event.target.closest("[data-tip]");
+    const node = event.target.closest?.("[data-tip]");
     if (!node || !tip) return;
     tip.innerHTML = node.getAttribute("data-tip");
     tip.classList.add("show");
@@ -81,7 +86,7 @@
     if (tip?.classList.contains("show")) moveTip(event);
   });
   document.addEventListener("mouseout", (event) => {
-    if (event.target.closest("[data-tip]")) tip?.classList.remove("show");
+    if (event.target.closest?.("[data-tip]")) tip?.classList.remove("show");
   });
 
   async function loadData() {
@@ -97,33 +102,54 @@
     Object.assign(state, { meta, experiment, visit, conversion });
   }
 
-  function dataFor(outcome) {
-    return outcome === "visit" ? state.visit : state.conversion;
-  }
-  function outcomeLabel(outcome) {
-    return outcome === "visit" ? "访问" : "转化";
-  }
+  const dataFor = (outcome) => (outcome === "visit" ? state.visit : state.conversion);
+  const outcomeLabel = (outcome) => OUTCOME_CN[outcome] || outcome;
+  const lensLabel = (lens) =>
+    lens === "topk"
+      ? "默认：验证集 top 5–30% 平均观测增量"
+      : "整体 AUUC（验证集）视角";
+
   function policyRow(res, k, model) {
-    return (res.policy || []).find((row) => row.model === model && Math.abs(row.k - k) < 1e-7);
+    return (res.policy || []).find((row) => row.model === model && Math.abs(row.k - k) < 1e-7) || null;
   }
-  function auucNorm(res, model) {
-    return Math.round((Number(res.auuc_test[model] || 0) / Number(res.n.test || 1)) * 1000000) / 10;
+  function lensWinner(res, lens) {
+    if (lens === "topk") return res.best_model;
+    let winner = MODELS[0];
+    let best = -Infinity;
+    for (const model of MODELS) {
+      const value = Number(res.auuc_valid?.[model] ?? -Infinity);
+      if (value > best) {
+        best = value;
+        winner = model;
+      }
+    }
+    return winner;
+  }
+  function activeModel(res) {
+    return state.userModel && MODELS.includes(state.userModel) ? state.userModel : lensWinner(res, state.lens);
+  }
+  function auucValidPer100k(res, model) {
+    return Math.round(((Number(res.auuc_valid?.[model] || 0) / Number(res.n.test || 1)) * 100000) * 10) / 10;
+  }
+  function auucTestPer100k(res, model) {
+    return Math.round(((Number(res.auuc_test?.[model] || 0) / Number(res.n.test || 1)) * 100000) * 10) / 10;
   }
   function randomAuuc(res) {
-    return Math.round(0.5 * Number(res.test_ate || 0) * 1000000) / 10;
+    return Math.round(0.5 * Number(res.test_ate || 0) * 100000 * 10) / 10;
   }
 
-  function renderStatusStrip() {
-    const e = state.experiment;
-    const test = e.ate.test;
-    const visit = test.visit;
-    const conv = test.conversion;
-    $("#statusStrip").innerHTML = `
-      <div class="status-cell"><b>${int(e.n_total)}</b><span>实验单元</span><small>${pct(state.meta.stats.treatedShare, 0)} 处理分配 / ${pct(1 - state.meta.stats.treatedShare, 0)} 对照</small></div>
-      <div class="status-cell"><b>|SMD| ${num(e.max_abs_smd, 3)}</b><span>12 个特征最大不平衡</span><small>随机分组体检 · 经验阈值 0.1</small></div>
-      <div class="status-cell"><b>${pp(visit.ate)}</b><span>visit · 测试集 ATE</span><small>95% CI [${pp(visit.ci_low)}, ${pp(visit.ci_high)}]</small></div>
-      <div class="status-cell"><b>${pp(conv.ate, 3)}</b><span>conversion · 次要结果 ATE</span><small>稀疏事件 · 绝对 CI 更窄，相对不确定性更大</small></div>`;
+  function conflictText(res) {
+    const topkWin = lensWinner(res, "topk");
+    const auucWin = lensWinner(res, "auuc");
+    if (topkWin === auucWin) {
+      return `当前 ${outcomeLabel(res.outcome)} 口径下，两种视角都指向 ${MC[topkWin]}（验证 AUUC/10万 ${fmtNum(auucValidPer100k(res, auucWin), 1)} vs 其余模型；整体 AUUC 测试集/10万 ${fmtNum(auucTestPer100k(res, auucWin), 1)}）。${res.outcome === "conversion" ? "conversion 是稀疏次要结果，正例少、相对不确定性更大，只作参考。" : ""}`;
+    }
+    const topkVal = res.policy_valid?.[topkWin]?.avg_5_30;
+    const auucVal = res.policy_valid?.[auucWin]?.avg_5_30;
+    return `默认口径（验证集 top 5–30% 平均观测增量）选 ${MC[topkWin]}（${pp(topkVal)}）；整体 AUUC 视角（验证集/10万：${MODELS.map((model) => `${MC[model]} ${fmtNum(auucValidPer100k(res, model), 1)}`).join(" · ")}；随机基准 ${fmtNum(randomAuuc(res), 1)}）会选 ${MC[auucWin]}（其验证均值 ${pp(auucVal)}）。这是口径差异，不是显著性：top-K 是测试集点估计，项目没有模型差值 CI，需独立实验复测。`;
   }
+
+  /* ---------- Charts ---------- */
 
   function qiniSVG(res, markerK, highlightModel = null) {
     const W = 720;
@@ -137,74 +163,84 @@
     const ymax = Math.ceil(Math.max(...series.flatMap((item) => item.values), Number(res.test_ate) * 100000) / 1000) * 1000;
     const x = (fraction) => L + fraction * (W - L - R);
     const y = (value) => T + (1 - value / ymax) * (H - T - B);
-    let svg = `<svg viewBox="0 0 ${W} ${H}" class="qini-svg" role="img" aria-label="Qini 曲线">`;
-    for (let i = 0; i <= 5; i++) {
-      const value = (ymax * i) / 5;
-      svg += `<line x1="${L}" x2="${W - R}" y1="${y(value)}" y2="${y(value)}" class="grid-line"/><text x="${L - 8}" y="${y(value) + 3}" text-anchor="end" class="axis-text">${Math.round(value / 1000)}k</text>`;
+    let svg = `<svg viewBox="0 0 ${W} ${H}" class="qini-svg" role="img" aria-label="Qini 累计增量曲线">`;
+    for (let index = 0; index <= 5; index += 1) {
+      const value = (ymax * index) / 5;
+      svg += `<line x1="${L}" x2="${W - R}" y1="${y(value).toFixed(1)}" y2="${y(value).toFixed(1)}" class="grid-line"/>`;
+      svg += `<text x="${L - 8}" y="${(y(value) + 3).toFixed(1)}" text-anchor="end" class="axis-text">${Math.round(value / 1000)}k</text>`;
     }
-    for (let i = 0; i <= 4; i++) {
-      const fraction = i / 4;
-      svg += `<text x="${x(fraction)}" y="${H - B + 17}" text-anchor="middle" class="axis-text">${(fraction * 100).toFixed(0)}%</text>`;
+    for (let index = 0; index <= 4; index += 1) {
+      const fraction = index / 4;
+      svg += `<text x="${x(fraction).toFixed(1)}" y="${H - B + 17}" text-anchor="middle" class="axis-text">${Math.round(fraction * 100)}%</text>`;
     }
     const randomLine = Number(res.test_ate) * 100000;
-    svg += `<line x1="${L}" x2="${W - R}" y1="${y(randomLine)}" y2="${y(randomLine)}" stroke="${COLORS.random}" stroke-width="1.5" stroke-dasharray="5 5"/>`;
-    svg += `<text x="${L + 5}" y="${y(randomLine) - 6}" font-size="10.5" fill="${COLORS.random}">随机投放 ${int(randomLine)} / 10 万</text>`;
+    svg += `<line x1="${L}" x2="${W - R}" y1="${y(randomLine).toFixed(1)}" y2="${y(randomLine).toFixed(1)}" stroke="${COLORS.random}" stroke-width="1.5" stroke-dasharray="5 5"/>`;
+    svg += `<text x="${L + 5}" y="${(y(randomLine) - 6).toFixed(1)}" font-size="10.5" fill="${COLORS.random}">随机投放 ${fmtInt(randomLine)} / 10 万</text>`;
     series.forEach(({ model, values }) => {
-      const points = xs.map((fraction, index) => `${index ? "L" : "M"} ${x(fraction).toFixed(1)} ${y(values[index]).toFixed(1)}`).join(" ");
-      svg += `<path d="${points}" fill="none" stroke="${COLORS[model]}" stroke-width="${model === highlightModel ? 3 : 2}" opacity="${model === highlightModel ? 1 : 0.8}" stroke-linejoin="round"/>`;
+      const points = xs
+        .map((fraction, index) => `${index ? "L" : "M"} ${x(fraction).toFixed(1)} ${y(values[index]).toFixed(1)}`)
+        .join(" ");
+      const isHighlight = model === highlightModel;
+      svg += `<path d="${points}" fill="none" stroke="${COLORS[model]}" stroke-width="${isHighlight ? 3.1 : 1.9}" opacity="${isHighlight ? 1 : 0.72}" stroke-linejoin="round"/>`;
       xs.forEach((fraction, index) => {
-        const tipHtml = `<b>${MC[model]}</b> · top-${(fraction * 100).toFixed(0)}%<br>每 10 万目标增量 ${int(values[index])}<br>观测 uplift ${num(values[index] / 1000, 2)}pp`;
-        svg += `<circle cx="${x(fraction)}" cy="${y(values[index])}" r="2.8" fill="${COLORS[model]}" stroke="#fff" stroke-width="0.8" data-tip="${esc(tipHtml)}"/>`;
+        const tipHtml = `<b>${MC[model]}</b> · top-${Math.round(fraction * 100)}%<br>每 10 万触达增量 ${fmtInt(values[index])}<br>折算观测 uplift ${fmtNum(values[index] / 1000, 2)}pp`;
+        svg += `<circle cx="${x(fraction).toFixed(1)}" cy="${y(values[index]).toFixed(1)}" r="2.7" fill="${COLORS[model]}" stroke="#fff" stroke-width="0.8" data-tip="${esc(tipHtml)}"/>`;
       });
     });
-    if (markerK != null) {
+    if (markerK !== null) {
       const xx = x(markerK);
-      svg += `<line x1="${xx}" x2="${xx}" y1="${T}" y2="${H - B}" stroke="rgba(30,25,49,.42)" stroke-dasharray="3 4"/>`;
-      svg += `<text x="${xx + 5}" y="${T + 12}" font-size="10.5" fill="#1e1931">top-${Math.round(markerK * 100)}%</text>`;
+      svg += `<line x1="${xx.toFixed(1)}" x2="${xx.toFixed(1)}" y1="${T}" y2="${H - B}" stroke="rgba(30,25,49,.45)" stroke-dasharray="3 4"/>`;
+      svg += `<text x="${(xx + 5).toFixed(1)}" y="${T + 12}" font-size="10.5" fill="#1e1931">top-${Math.round(markerK * 100)}%</text>`;
     }
     svg += `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" class="axis-line"/><line x1="${L}" x2="${L}" y1="${T}" y2="${H - B}" class="axis-line"/>`;
     svg += `<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" class="axis-title">按预测得分从高到低累计的人群占比</text>`;
-    svg += `<text x="14" y="${(T + H - B) / 2}" text-anchor="middle" class="axis-title" transform="rotate(-90 14 ${(T + H - B) / 2})">每 10 万人的增量${outcomeLabel(res.outcome)}</text></svg>`;
+    svg += `<text x="14" y="${(T + H - B) / 2}" text-anchor="middle" class="axis-title" transform="rotate(-90 14 ${(T + H - B) / 2})">每 10 万触达增量（处理等价）</text></svg>`;
     return svg;
   }
   function qiniLegend() {
-    return MODELS.map((model) => `<span><i style="background:${COLORS[model]}"></i>${MC[model]}</span>`).join("") + `<span><i style="background:${COLORS.random}"></i>随机投放（全量 ATE）</span>`;
+    return (
+      MODELS.map((model) => `<span><i style="background:${COLORS[model]}"></i>${MC[model]}</span>`).join("") +
+      `<span><i style="background:${COLORS.random}"></i>随机投放（全量 ATE）</span>`
+    );
   }
 
-  function renderLab() {
-    renderStatusStrip();
-    const outcome = state.labOutcome;
-    const res = dataFor(outcome);
-    const best = res.best_model;
-    const model = state.labModel === "auto" ? best : state.labModel;
-    const row = policyRow(res, state.labK, model);
-    const random = policyRow(res, state.labK, "random");
-    $("#labKValue").textContent = `top-${Math.round(state.labK * 100)}%`;
-    $$("#labOutcomeToggle button").forEach((button) => button.classList.toggle("active", button.dataset.outcome === outcome));
-    $$("#labCapacityButtons button").forEach((button) => button.classList.toggle("active", Math.abs(Number(button.dataset.k) - state.labK) < 1e-9));
-    $("#labModel").value = state.labModel;
-    const policy = row || policyRow(res, state.labK, best);
-    const base = random || policyRow(res, state.labK, "random");
-    const multiple = policy && base && base.uplift ? policy.uplift / base.uplift : null;
-    $("#labReadout").innerHTML = `
-      <div class="readout-cell"><b>${int(policy?.n_target)}</b><span>本次触达目标</span><small>测试集 ${int(res.n.test)} × ${Math.round(state.labK * 100)}%</small></div>
-      <div class="readout-cell highlight"><b>${pp(policy?.uplift)}</b><span>观测 ${outcomeLabel(outcome)} uplift</span><small>随机 ${pp(base?.uplift)} · ${num(multiple, 1)}×</small></div>
-      <div class="readout-cell"><b>${int(policy?.per100k)}</b><span>每 10 万目标增量</span><small>处理等价尺度 · ${outcome}</small></div>
-      <div class="readout-cell"><b>${esc(MC[model])}</b><span>当前候选策略</span><small>${model === best ? "验证集容量口径选中" : "手动切换比较"}</small></div>`;
-    $("#labQini").innerHTML = qiniSVG(res, state.labK, model);
-    $("#labQiniLegend").innerHTML = qiniLegend();
-    $("#labPolicyTable").innerHTML = `
-      <table class="data-table"><thead><tr><th>策略</th><th class="num">观测 uplift</th><th class="num">每 10 万增量</th><th class="num">相对随机</th><th>验证均值 top 5–30%</th></tr></thead><tbody>
-        ${[...MODELS, "random"]
-          .map((item) => {
-            const r = policyRow(res, state.labK, item);
-            const valid = res.policy_valid?.[item]?.avg_5_30;
-            const bestClass = item === best ? " class=\"hl\"" : "";
-            return `<tr${bestClass}><td><b>${esc(MC[item])}</b>${item === best ? ' <span class="tag good">验证选中</span>' : ""}${item === model ? ' <span class="tag">当前</span>' : ""}</td><td class="num">${pp(r?.uplift)}</td><td class="num">${int(r?.per100k)}</td><td class="num">${r && base?.uplift ? `${num(r.uplift / base.uplift, 1)}×` : "—"}</td><td>${valid != null ? pp(valid) : "—"}</td></tr>`;
-          })
-          .join("")}
-      </tbody></table>`;
-    renderBalance();
+  function decileSVG(res) {
+    const dec = res.deciles || [];
+    const W = 620;
+    const H = 310;
+    const L = 46;
+    const R = 16;
+    const T = 18;
+    const B = 38;
+    const maxY = Math.max(...dec.map((row) => row.ci_high ?? row.uplift ?? 0), 0.001) * 1.12;
+    const bw = (W - L - R) / Math.max(dec.length, 1);
+    const y = (value) => H - B - (Math.max(0, value) / maxY) * (H - T - B);
+    let svg = `<svg viewBox="0 0 ${W} ${H}" class="decile-svg" role="img" aria-label="Uplift 十分位">`;
+    for (let index = 0; index <= 4; index += 1) {
+      const value = (maxY * index) / 4;
+      svg += `<line x1="${L}" x2="${W - R}" y1="${y(value).toFixed(1)}" y2="${y(value).toFixed(1)}" class="grid-line"/>`;
+      svg += `<text x="${L - 7}" y="${(y(value) + 3).toFixed(1)}" text-anchor="end" class="axis-text">${fmtNum(value * 100, 2)}pp</text>`;
+    }
+    const ate = Number(res.test_ate || 0);
+    svg += `<line x1="${L}" x2="${W - R}" y1="${y(ate).toFixed(1)}" y2="${y(ate).toFixed(1)}" stroke="#4b3a86" stroke-width="1.5" stroke-dasharray="5 5"/>`;
+    svg += `<text x="${W - R}" y="${(y(ate) - 6).toFixed(1)}" text-anchor="end" font-size="10.5" fill="#4b3a86">全量 ATE ${pp(ate)}</text>`;
+    dec.forEach((row, index) => {
+      const cx = L + index * bw + bw / 2;
+      const barWidth = bw * 0.54;
+      const tipHtml = `第 ${row.decile} 组（1 = 最高增量）<br>实验组 ${pct(row.treated_rate)} · 对照组 ${pct(row.control_rate)}<br>观测 uplift ${pp(row.uplift)} · 95% CI [${pp(row.ci_low)}, ${pp(row.ci_high)}]<br>${fmtInt(row.orders)} 人`;
+      svg += `<rect x="${(cx - barWidth / 2).toFixed(1)}" y="${y(row.uplift).toFixed(1)}" width="${barWidth.toFixed(1)}" height="${(H - B - y(row.uplift)).toFixed(1)}" fill="${index === 0 ? "#b57d20" : index === dec.length - 1 ? "#b8afd0" : "#6a57aa"}" data-tip="${esc(tipHtml)}"/>`;
+      if (row.ci_low !== null && row.ci_low !== undefined) {
+        const lowY = y(Math.max(0, row.ci_low));
+        const highY = y(row.ci_high);
+        svg += `<line x1="${cx.toFixed(1)}" x2="${cx.toFixed(1)}" y1="${highY.toFixed(1)}" y2="${lowY.toFixed(1)}" stroke="#1e1931" stroke-width="1" opacity=".55"/>`;
+        svg += `<line x1="${(cx - 4).toFixed(1)}" x2="${(cx + 4).toFixed(1)}" y1="${highY.toFixed(1)}" y2="${highY.toFixed(1)}" stroke="#1e1931" stroke-width="1" opacity=".55"/>`;
+        svg += `<line x1="${(cx - 4).toFixed(1)}" x2="${(cx + 4).toFixed(1)}" y1="${lowY.toFixed(1)}" y2="${lowY.toFixed(1)}" stroke="#1e1931" stroke-width="1" opacity=".55"/>`;
+      }
+      svg += `<text x="${cx.toFixed(1)}" y="${H - B + 16}" text-anchor="middle" class="axis-text">D${row.decile}</text>`;
+      svg += `<text x="${cx.toFixed(1)}" y="${(y(row.uplift) - 6).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e1931">${fmtNum(row.uplift * 100, 2)}</text>`;
+    });
+    svg += `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" class="axis-line"/></svg>`;
+    return svg;
   }
 
   function balanceSVG() {
@@ -220,9 +256,10 @@
     const x = (value) => center + (value / maxValue) * ((W - L - R) / 2);
     const y = (index) => T + index * rowH + 13;
     let svg = `<svg viewBox="0 0 ${W} ${H}" class="balance-svg" role="img" aria-label="特征 SMD 平衡图">`;
-    for (let i = -2; i <= 2; i++) {
-      const value = (maxValue * i) / 2;
-      svg += `<line x1="${x(value)}" x2="${x(value)}" y1="${T - 4}" y2="${H - 20}" class="grid-line"/><text x="${x(value)}" y="${H - 6}" text-anchor="middle" class="axis-text">${num(value, 3)}</text>`;
+    for (let index = -2; index <= 2; index += 1) {
+      const value = (maxValue * index) / 2;
+      svg += `<line x1="${x(value).toFixed(1)}" x2="${x(value).toFixed(1)}" y1="${T - 4}" y2="${H - 20}" class="grid-line"/>`;
+      svg += `<text x="${x(value).toFixed(1)}" y="${H - 6}" text-anchor="middle" class="axis-text">${fmtNum(value, 3)}</text>`;
     }
     svg += `<line x1="${center}" x2="${center}" y1="${T - 4}" y2="${H - 20}" stroke="rgba(30,25,49,.35)" stroke-dasharray="4 4"/>`;
     rows.forEach((row, index) => {
@@ -230,118 +267,321 @@
       const xv = x(row.smd);
       const left = Math.min(center, xv);
       const width = Math.abs(xv - center);
-      svg += `<text x="${L - 8}" y="${yy + 4}" text-anchor="end" font-size="10.5" fill="#403a55">${esc(row.feature)}</text>`;
-      svg += `<rect x="${left}" y="${yy - 6}" width="${Math.max(1, width)}" height="12" fill="${row.smd >= 0 ? "#4c3a86" : "#2d7c82"}" opacity="0.78"/>`;
-      svg += `<text x="${row.smd >= 0 ? xv + 6 : xv - 6}" y="${yy + 4}" text-anchor="${row.smd >= 0 ? "start" : "end"}" font-size="10" fill="#716c83">${num(row.smd, 4)}</text>`;
+      svg += `<text x="${L - 8}" y="${yy + 4}" text-anchor="end" font-size="10.5" fill="#3a3450">${esc(row.feature)}</text>`;
+      svg += `<rect x="${left.toFixed(1)}" y="${yy - 6}" width="${Math.max(1, width).toFixed(1)}" height="12" fill="${row.smd >= 0 ? "#4b3a86" : "#2d7c82"}" opacity="0.78"/>`;
+      svg += `<text x="${(row.smd >= 0 ? xv + 6 : xv - 6).toFixed(1)}" y="${yy + 4}" text-anchor="${row.smd >= 0 ? "start" : "end"}" font-size="10" fill="#6e687f">${fmtNum(row.smd, 4)}</text>`;
     });
-    svg += `</svg>`;
+    svg += "</svg>";
     return svg;
   }
-  function renderBalance() {
-    const e = state.experiment;
-    $("#balancePanel").innerHTML = `
-      <div class="balance-top"><b>|SMD|max ${num(e.max_abs_smd, 4)}</b><span>12 个匿名特征 · 经验阈值 0.1 · 随机分组未见明显失衡</span></div>
-      <div class="balance-chart">${balanceSVG()}</div>
-      <p class="balance-note">SMD = (处理组均值 − 对照组均值) / 合并标准差。可观测特征平衡支持随机化检查，但不自动排除所有实现错误；treatment 是分配状态，exposure 只记录实际曝光。</p>`;
-  }
 
-  function renderModels() {
-    const outcome = state.modelOutcome;
-    const res = dataFor(outcome);
-    const best = res.best_model;
-    $$("#modelOutcomeToggle button").forEach((button) => button.classList.toggle("active", button.dataset.outcome === outcome));
-    const rndAuuc = randomAuuc(res);
-    const bestValid = res.policy_valid?.[best]?.avg_5_30;
-    $("#modelCallout").innerHTML = `<strong>${outcomeLabel(outcome)}口径</strong>：验证集按 top 5–30% 平均 uplift 选出 <strong>${esc(MC[best])}</strong>（${pp(bestValid)}）。整体 AUUC/10 万：${MODELS.map((model) => `${MC[model]} ${num(auucNorm(res, model), 1)}`).join(" · ")}；随机基准约 ${num(rndAuuc, 1)}。${outcome === "visit" ? "整体 AUUC 偏向响应模型，但有限容量 top-K 的政策值更偏向 X-learner；两者冲突，必须按运营容量选。" : "conversion 是稀疏次要结果，正例少、尾部噪声更大，仅作参考。"}`;
-    $("#modelQini").innerHTML = qiniSVG(res, 0.10, best);
-    $("#modelQiniLegend").innerHTML = qiniLegend();
-    const modelRows = MODELS.map((model) => {
-      const valid = res.policy_valid?.[model];
-      const p10 = policyRow(res, 0.10, model);
-      const p20 = policyRow(res, 0.20, model);
-      return `<tr class="${model === best ? "hl" : ""}"><td><b>${esc(MC[model])}</b>${model === best ? ' <span class="tag good">验证选中</span>' : ""}</td><td class="num">${num(auucNorm(res, model), 1)}</td><td class="num">${pp(valid?.avg_5_30)}</td><td class="num">${pp(valid?.top20)}</td><td class="num">${pp(p10?.uplift)}</td><td class="num">${pp(p20?.uplift)}</td></tr>`;
+  /* ---------- Review view ---------- */
+
+  function renderStrategyList(res) {
+    const lensWin = lensWinner(res, state.lens);
+    const active = activeModel(res);
+    $("#strategyRailNote").textContent = state.lens === "topk" ? "验证集 top 5–30% 均值" : "整体 AUUC（验证集）";
+    $("#strategyList").innerHTML = MODELS.map((model) => {
+      const valid = res.policy_valid?.[model]?.avg_5_30;
+      const row = policyRow(res, state.k, model);
+      const tags = [];
+      if (model === res.best_model) tags.push('<span class="tag best">默认口径选中</span>');
+      if (state.lens === "auuc" && model === lensWin) tags.push('<span class="tag good">AUUC 胜出</span>');
+      return `
+        <button type="button" class="strategy-item ${model === active ? "selected" : ""}" data-model="${model}">
+          <span class="strategy-item-top"><b>${MC[model]}</b>${tags.join("")}</span>
+          <span class="strategy-item-main"><b>${pp(valid)}</b><span>验证 top 5–30% 均值</span></span>
+          <span class="strategy-item-sub"><span>测试 top-${Math.round(state.k * 100)}% ${pp(row?.uplift)}</span><span>每 10 万 ${fmtInt(row?.per100k)}</span></span>
+        </button>`;
     }).join("");
-    const randomRow = policyRow(res, 0.10, "random");
-    $("#modelSelectTable").innerHTML = `
-      <table class="data-table"><thead><tr><th>模型</th><th class="num">AUUC/10 万</th><th class="num">验证均值</th><th class="num">验证 T20</th><th class="num">测试 T10</th><th class="num">测试 T20</th></tr></thead><tbody>
-        ${modelRows}
-        <tr><td>随机投放</td><td class="num">${num(rndAuuc, 1)}</td><td>—</td><td>—</td><td class="num">${pp(randomRow?.uplift)}</td><td class="num">${pp(randomRow?.uplift)}</td></tr>
-      </tbody></table>`;
-    $("#modelSelectNote").textContent = `选择规则：${res.selection_metric || "validation mean uplift at top 5–30%"}。测试集只用于最终报告；top-K 是观测 uplift 的点估计，没有模型差值 CI，不能把 ${pp(policyRow(res, 0.10, "x_learner")?.uplift)} 对 ${pp(policyRow(res, 0.10, "response")?.uplift)} 的差称为显著。`;
-    $("#modelPolicyTable").innerHTML = `<table class="data-table"><thead><tr><th>容量</th><th class="num">目标人数</th>${MODELS.map((model) => `<th class="num">${MC[model]} uplift</th>`).join("")}<th class="num">随机 uplift</th><th>该容量最高</th></tr></thead><tbody>${KS.map((k) => {
-      const rows = MODELS.map((model) => policyRow(res, k, model));
-      const bestVal = Math.max(...rows.filter(Boolean).map((row) => row.uplift));
-      const bestAtK = rows.find((row) => row && Math.abs(row.uplift - bestVal) < 1e-12)?.model;
-      const rnd = policyRow(res, k, "random");
-      return `<tr><td><b>top-${Math.round(k * 100)}%</b></td><td class="num">${int(rows[0]?.n_target)}</td>${rows.map((row) => `<td class="num ${row?.model === bestAtK ? "best" : ""}">${pp(row?.uplift)}</td>`).join("")}<td class="num">${pp(rnd?.uplift)}</td><td>${esc(MC[bestAtK] || "—")}</td></tr>`;
-    }).join("")}</tbody></table>`;
+    $("#strategyNote").textContent = `默认口径按验证集 top 5–30% 平均观测增量选模，测试集只作最终报告。当前查看 ${MC[active]}${state.userModel ? "（手动选择）" : ""}；整体 AUUC 与 top-K 可能不一致，切换视角只用于审阅。`;
   }
 
-  function decileSVG(res) {
-    const dec = res.deciles || [];
-    const W = 620;
-    const H = 310;
-    const L = 46;
-    const R = 16;
-    const T = 18;
-    const B = 38;
-    const maxY = Math.max(...dec.map((row) => row.ci_high ?? row.uplift ?? 0), 0.001) * 1.12;
-    const bw = (W - L - R) / Math.max(dec.length, 1);
-    const y = (value) => H - B - (Math.max(0, value) / maxY) * (H - T - B);
-    let svg = `<svg viewBox="0 0 ${W} ${H}" class="decile-svg" role="img" aria-label="Uplift 十分位">`;
-    for (let i = 0; i <= 4; i++) {
-      const value = (maxY * i) / 4;
-      svg += `<line x1="${L}" x2="${W - R}" y1="${y(value)}" y2="${y(value)}" class="grid-line"/><text x="${L - 7}" y="${y(value) + 3}" text-anchor="end" class="axis-text">${num(value * 100, 2)}pp</text>`;
-    }
-    const ate = Number(res.test_ate || 0);
-    svg += `<line x1="${L}" x2="${W - R}" y1="${y(ate)}" y2="${y(ate)}" stroke="#4c3a86" stroke-width="1.5" stroke-dasharray="5 5"/><text x="${W - R}" y="${y(ate) - 6}" text-anchor="end" font-size="10.5" fill="#4c3a86">全量 ATE ${pp(ate)}</text>`;
-    dec.forEach((row, index) => {
-      const cx = L + index * bw + bw / 2;
-      const barWidth = bw * 0.54;
-      const tipHtml = `第 ${row.decile} 组（1 = 最高增量）<br>实验组 ${pct(row.treated_rate)} · 对照组 ${pct(row.control_rate)}<br>观测 uplift ${pp(row.uplift)} · 95% CI [${pp(row.ci_low)}, ${pp(row.ci_high)}]<br>${int(row.orders)} 人`;
-      svg += `<rect x="${cx - barWidth / 2}" y="${y(row.uplift)}" width="${barWidth}" height="${H - B - y(row.uplift)}" fill="${index === 0 ? "#c58a2d" : index === dec.length - 1 ? "#b8afd0" : "#6a57aa"}" data-tip="${esc(tipHtml)}"/>`;
-      if (row.ci_low != null) {
-        const lowY = y(Math.max(0, row.ci_low));
-        const highY = y(row.ci_high);
-        svg += `<line x1="${cx}" x2="${cx}" y1="${highY}" y2="${lowY}" stroke="#1e1931" stroke-width="1" opacity=".55"/><line x1="${cx - 4}" x2="${cx + 4}" y1="${highY}" y2="${highY}" stroke="#1e1931" stroke-width="1" opacity=".55"/><line x1="${cx - 4}" x2="${cx + 4}" y1="${lowY}" y2="${lowY}" stroke="#1e1931" stroke-width="1" opacity=".55"/>`;
-      }
-      svg += `<text x="${cx}" y="${H - B + 16}" text-anchor="middle" class="axis-text">D${row.decile}</text>`;
-      svg += `<text x="${cx}" y="${y(row.uplift) - 6}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e1931">${num(row.uplift * 100, 2)}</text>`;
-    });
-    svg += `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" class="axis-line"/></svg>`;
-    return svg;
+  function renderEvidence(res, model) {
+    const row = policyRow(res, state.k, model);
+    const randomRow = policyRow(res, state.k, "random");
+    const multiple = row && randomRow && randomRow.uplift ? row.uplift / randomRow.uplift : null;
+    const valid = res.policy_valid?.[model]?.avg_5_30;
+    const badges = [];
+    if (model === res.best_model) badges.push('<span class="tag best">默认口径选中</span>');
+    if (state.lens === "auuc" && model === lensWinner(res, "auuc")) badges.push('<span class="tag good">AUUC 视角胜出</span>');
+    if (state.userModel) badges.push('<span class="tag warn">手动查看</span>');
+    $("#evidenceHead").innerHTML = `
+      <div>
+        <h2>${MC[model]} ${badges.join("")}</h2>
+        <span class="subtle">${res.outcome}（${outcomeLabel(res.outcome)}） · top-${Math.round(state.k * 100)}% · ${lensLabel(state.lens)}</span>
+      </div>
+      ${state.userModel ? '<button type="button" class="ghost-btn" data-reset-model>恢复口径默认</button>' : ""}`;
+    $("#evidenceReadouts").innerHTML = `
+      <div class="readout-cell"><b>${fmtInt(row?.n_target)}</b><span>本次目标人数</span><small>测试集 ${fmtInt(res.n.test)} × ${Math.round(state.k * 100)}%</small></div>
+      <div class="readout-cell highlight"><b>${pp(row?.uplift)}</b><span>观测${outcomeLabel(res.outcome)}增量</span><small>随机投放 ${pp(randomRow?.uplift)}${multiple ? ` · ${fmtNum(multiple, 1)}×` : ""}</small></div>
+      <div class="readout-cell"><b>${fmtInt(row?.per100k)}</b><span>每 10 万触达增量（处理等价）</span><small>${res.outcome} · 不含成本/价值</small></div>
+      <div class="readout-cell"><b>${MC[model]}</b><span>当前候选策略</span><small>验证 top 5–30% 均值 ${pp(valid)}</small></div>`;
+    const note = $("#conflictNote");
+    note.className = lensWinner(res, "topk") === lensWinner(res, "auuc") ? "callout alt" : "callout";
+    note.innerHTML = `<b>口径与冲突：</b>${esc(conflictText(res))}`;
+    $("#reviewQini").innerHTML = qiniSVG(res, state.k, model);
+    $("#reviewQiniLegend").innerHTML = qiniLegend();
+    $("#qiniNote").textContent = `按预测分排序 · 每 10 万触达增量（处理等价） · 当前查看 ${MC[model]}`;
+
+    const tableBody = KS.map((k) => {
+      const rows = MODELS.map((candidate) => ({ model: candidate, row: policyRow(res, k, candidate) }));
+      const bestValue = Math.max(...rows.filter((entry) => entry.row).map((entry) => entry.row.uplift));
+      const bestAtK = rows.find((entry) => entry.row && Math.abs(entry.row.uplift - bestValue) < 1e-12)?.model;
+      const random = policyRow(res, k, "random");
+      return `<tr class="${Math.abs(k - state.k) < 1e-9 ? "selected" : ""}">
+        <td><b>top-${Math.round(k * 100)}%</b></td>
+        <td class="num">${fmtInt(rows[0]?.row?.n_target)}</td>
+        ${rows.map((entry) => `<td class="num ${entry.model === bestAtK ? "best" : ""}">${entry.model === model ? `<b>${pp(entry.row?.uplift)}</b>` : pp(entry.row?.uplift)}</td>`).join("")}
+        <td class="num">${pp(random?.uplift)}</td>
+        <td>${bestAtK ? MC[bestAtK] : "—"}</td>
+      </tr>`;
+    }).join("");
+    $("#reviewPolicyTable").innerHTML = `
+      <table class="data-table">
+        <thead><tr><th>容量</th><th class="num">目标人数</th>${MODELS.map((candidate) => `<th class="num">${candidate === model ? "▸ " : ""}${MC[candidate]}</th>`).join("")}<th class="num">随机投放</th><th>该容量最高</th></tr></thead>
+        <tbody>${tableBody}</tbody>
+      </table>
+      <p class="note">观测增量为测试集点估计；未计算 top-K 或模型差值 CI，不能把候选之间的差值称为显著。</p>`;
   }
-  function renderAudience() {
-    const outcome = state.audienceOutcome;
-    const res = dataFor(outcome);
-    const dec = res.deciles || [];
-    $$("#audienceOutcomeToggle button").forEach((button) => button.classList.toggle("active", button.dataset.outcome === outcome));
-    $("#decileChart").innerHTML = decileSVG(res);
-    const d1 = dec[0];
-    const d10 = dec[dec.length - 1];
-    $("#decileNote").textContent = `在实验组/对照组内分别按预测 uplift 排序后合成十分位，保证每组都有处理与对照样本。最高组 ${pp(d1?.uplift)}，最低组 ${pp(d10?.uplift)}；误差线为 95% CI。${outcome === "visit" ? "D10 的 CI 包含 0，当前数据没有统计上显著为负的“沉睡者”群体。" : "conversion 为稀疏事件，尾部置信区间噪声更大。"}`;
-    $("#decileTable").innerHTML = `<table class="data-table"><thead><tr><th>十分位</th><th class="num">人数</th><th class="num">实验组</th><th class="num">对照组</th><th class="num">观测 uplift</th><th class="num">95% CI</th><th class="num">每 10 万</th></tr></thead><tbody>${dec.map((row) => `<tr><td>D${row.decile}</td><td class="num">${int(row.orders)}</td><td class="num">${pct(row.treated_rate)}</td><td class="num">${pct(row.control_rate)}</td><td class="num"><b>${pp(row.uplift)}</b></td><td class="num">[${pp(row.ci_low)}, ${pp(row.ci_high)}]</td><td class="num">${int(row.per100k)}</td></tr>`).join("")}</tbody></table>`;
+
+  function decileTable(res) {
+    return `<table class="data-table">
+      <thead><tr><th>十分位</th><th class="num">人数</th><th class="num">实验组</th><th class="num">对照组</th><th class="num">观测 uplift</th><th class="num">95% CI</th></tr></thead>
+      <tbody>${(res.deciles || [])
+        .map(
+          (row) => `<tr><td>D${row.decile}</td><td class="num">${fmtInt(row.orders)}</td><td class="num">${pct(row.treated_rate)}</td><td class="num">${pct(row.control_rate)}</td><td class="num"><b>${pp(row.uplift)}</b></td><td class="num">[${pp(row.ci_low)}, ${pp(row.ci_high)}]</td></tr>`
+        )
+        .join("")}</tbody>
+    </table>`;
+  }
+
+  function segmentRow(row, kind) {
+    return `<tr>
+      <td><b>${esc(row.feature)}</b> ∈ [${fmtNum(row.low, 2)}, ${fmtNum(row.high, 2)}] <span class="tag">Q${row.bin}</span></td>
+      <td class="num">${fmtInt(row.n)}</td>
+      <td class="num">${pct(row.treated_rate)}</td>
+      <td class="num">${pct(row.control_rate)}</td>
+      <td class="num"><b>${pp(row.uplift)}</b></td>
+      <td class="num">[${pp(row.ci_low)}, ${pp(row.ci_high)}]</td>
+      <td><span class="tag ${kind === "top" ? "good" : "warn"}">${kind === "top" ? "高增量候选" : "低增量候选"}</span></td>
+    </tr>`;
+  }
+
+  function segmentsTable(res) {
     const top = (res.segments_top || []).slice(0, 8);
     const bottom = (res.segments_bottom || []).slice(0, 5);
-    const segmentRow = (row, kind) => `<tr><td><b>${esc(row.feature)}</b> ∈ [${num(row.low, 2)}, ${num(row.high, 2)}] <span class="tag">Q${row.bin}</span></td><td class="num">${int(row.n)}</td><td class="num">${pct(row.treated_rate)}</td><td class="num">${pct(row.control_rate)}</td><td class="num"><b>${pp(row.uplift)}</b></td><td class="num">[${pp(row.ci_low)}, ${pp(row.ci_high)}]</td><td><span class="tag ${kind === "top" ? "good" : "warn"}">${kind === "top" ? "高增量候选" : "低增量候选"}</span></td></tr>`;
-    $("#segmentTable").innerHTML = `<table class="data-table"><thead><tr><th>特征区间</th><th class="num">样本数</th><th class="num">实验组</th><th class="num">对照组</th><th class="num">观测 uplift</th><th class="num">95% CI</th><th></th></tr></thead><tbody>${top.map((row) => segmentRow(row, "top")).join("")}${bottom.map((row) => segmentRow(row, "bottom")).join("")}</tbody></table>`;
-    $("#segmentNote").textContent = "特征区间是测试集内的探索性分组，不是新数据外验证；f0–f11 是匿名数值，不能翻译成年龄、消费力等业务人群标签，只能作为下一轮实验假设。";
-    const c = state.conversion;
-    const cTop10 = policyRow(c, 0.10, c.best_model);
-    const cTop20 = policyRow(c, 0.20, c.best_model);
-    $("#conversionStrip").innerHTML = outcome === "visit"
-      ? `<div class="mini-card"><b>${pp(c.test_ate, 3)}</b><span>conversion 全量 ATE</span></div><div class="mini-card"><b>${esc(MC[c.best_model])}</b><span>conversion 验证选中</span></div><div class="mini-card"><b>${pp(cTop10?.uplift, 3)}</b><span>conversion top-10% uplift</span></div><div class="mini-card"><b>${pp(cTop20?.uplift, 3)}</b><span>conversion top-20% uplift</span></div>`
-      : `<div class="mini-card"><b>${pp(res.test_ate, 3)}</b><span>conversion 全量 ATE</span></div><div class="mini-card"><b>${esc(MC[res.best_model])}</b><span>验证集 top 5–30% 选中</span></div><div class="mini-card"><b>稀疏次要结果</b><span>正例少，尾部噪声更大</span></div><div class="mini-card"><b>主结论仍看 visit</b><span>conversion 只作参考</span></div>`;
+    return `<table class="data-table">
+      <thead><tr><th>特征区间</th><th class="num">样本数</th><th class="num">实验组</th><th class="num">对照组</th><th class="num">观测 uplift</th><th class="num">95% CI</th><th></th></tr></thead>
+      <tbody>${top.map((row) => segmentRow(row, "top")).join("")}${bottom.map((row) => segmentRow(row, "bottom")).join("")}</tbody>
+    </table>`;
   }
+
+  function renderAudience(res) {
+    const dec = res.deciles || [];
+    const d1 = dec[0];
+    const d10 = dec[dec.length - 1];
+    $("#audienceContent").innerHTML = `
+      <div class="audience-body">
+        <p class="note" style="margin-top:10px">在实验组 / 对照组内分别按预测 uplift 排序后合成十分位，确保每组都有处理与对照样本。最高组 ${pp(d1?.uplift)}，最低组 ${pp(d10?.uplift)}；误差线为 95% CI。${res.outcome === "visit" ? "D10 的 CI 包含 0，当前数据没有统计上显著为负的“沉睡者”群体。" : "conversion 为稀疏事件，尾部置信区间噪声更大。"}</p>
+        <div class="audience-grid">
+          <div><h3>Uplift 十分位</h3><div class="chart-scroll">${decileSVG(res)}</div></div>
+          <div><h3>十分位明细</h3><div class="table-scroll">${decileTable(res)}</div></div>
+        </div>
+        <h3 style="margin-top:14px">匿名特征区间候选</h3>
+        <div class="table-scroll">${segmentsTable(res)}</div>
+        <p class="note">十分位和特征区间是测试集内探索性证据，不是新数据外验证；f0–f11 是匿名数值，不能翻译成年龄、消费力等业务标签，只能作为下一轮实验假设。</p>
+      </div>`;
+  }
+
+  /* ---------- Next validation design ---------- */
+
+  function ensureValidationDefaults(outcome) {
+    const ate = state.experiment.ate.test[outcome];
+    if (state.validation.outcome !== outcome) {
+      state.validation.outcome = outcome;
+      state.validation.baseline = (Number(ate.control_rate) * 100).toFixed(2);
+      state.validation.mde = (Number(ate.ate) * 100).toFixed(2);
+    }
+  }
+
+  function computeValidation() {
+    const validation = state.validation;
+    const baselinePct = Number(validation.baseline);
+    const mdePp = Number(validation.mde);
+    const alpha = Number(validation.alpha);
+    const power = Number(validation.power);
+    const share = Number(validation.share);
+    if (!(baselinePct > 0 && baselinePct < 100)) return { error: "基线结果率需在 0–100% 之间。" };
+    if (!(mdePp > 0)) return { error: "MDE 需大于 0。" };
+    if (baselinePct + mdePp >= 100) return { error: "基线率 + MDE 需小于 100%。" };
+    const zAlpha = Z_ALPHA[String(alpha)] || Z_ALPHA[validation.alpha];
+    const zPower = Z_POWER[String(power)] || Z_POWER[validation.power];
+    if (!zAlpha || !zPower) return { error: "α 或功效取值不支持。" };
+    if (!(share > 0 && share < 1)) return { error: "处理占比需在 0–1 之间。" };
+    const baseline = baselinePct / 100;
+    const mde = mdePp / 100;
+    const treated = baseline + mde;
+    const variance = (treated * (1 - treated)) / share + (baseline * (1 - baseline)) / (1 - share);
+    const totalN = Math.ceil(((zAlpha + zPower) ** 2 * variance) / (mde ** 2));
+    return {
+      baselinePct,
+      mdePp,
+      alpha,
+      power,
+      share,
+      baseline,
+      mde,
+      treated,
+      totalN,
+      treatmentN: Math.ceil(totalN * share),
+      controlN: Math.ceil(totalN * (1 - share)),
+    };
+  }
+
+  function updateValidationOutput() {
+    if (!$("#vdCards")) return;
+    const calc = computeValidation();
+    const errorNode = $("#vdError");
+    const noteNode = $("#vdNote");
+    if (calc.error) {
+      $("#vdCards").innerHTML = `<div class="calc-card"><b>—</b><span>总样本</span></div><div class="calc-card"><b>—</b><span>处理组</span></div><div class="calc-card"><b>—</b><span>对照组</span></div>`;
+      errorNode.textContent = calc.error;
+      noteNode.textContent = "";
+      return;
+    }
+    errorNode.textContent = "";
+    $("#vdCards").innerHTML = `
+      <div class="calc-card"><b>${fmtInt(calc.totalN)}</b><span>所需总样本</span></div>
+      <div class="calc-card"><b>${fmtInt(calc.treatmentN)}</b><span>处理组 · ${pct(calc.share, 0)}</span></div>
+      <div class="calc-card"><b>${fmtInt(calc.controlN)}</b><span>对照组 · ${pct(1 - calc.share, 0)}</span></div>`;
+    const res = dataFor(state.outcome);
+    const scale = calc.totalN <= res.n.test ? "可由 Criteo 测试集量级覆盖" : `约为 Criteo 测试集规模的 ${fmtNum(calc.totalN / res.n.test, 1)} 倍`;
+    noteNode.textContent =
+      `二比例正态近似（双侧）：N = (z₁₋α/₂ + z₁₋β)² × [p₁(1−p₁)/r + p₀(1−p₀)/(1−r)] / δ²。` +
+      `基线 ${fmtNum(calc.baselinePct, 2)}% → ${fmtNum(calc.treated * 100, 2)}%（MDE ${fmtNum(calc.mdePp, 2)}pp），处理占比 ${pct(calc.share, 0)}，α=${fmtNum(calc.alpha, 2)}，功效 ${pct(calc.power, 0)}。` +
+      `对照组 ${fmtInt(calc.controlN)} 人即相当于 ${pct(1 - calc.share, 0)} 的随机 holdout；若实际只能留 10% holdout，请把处理占比改为 90% 重新估算。` +
+      `相对 Criteo 测试集 ${fmtInt(res.n.test)} 人：${scale}。该计算是下一轮设计参考，不是当前测试集的推断。`;
+  }
+
+  function renderValidationPanel() {
+    ensureValidationDefaults(state.outcome);
+    const validation = state.validation;
+    $("#validationPanel").innerHTML = `
+      <div class="panel-head"><h2>下一轮验证设计</h2><span>二比例检验 · 设计参考</span></div>
+      <div class="validation-grid">
+        <div class="validation-form">
+          <label>基线结果率（%）<input id="vdBaseline" type="number" min="0.01" max="99.99" step="0.01" value="${esc(validation.baseline)}"></label>
+          <label>最小可检测提升 MDE（pp）<input id="vdMde" type="number" min="0.01" step="0.01" value="${esc(validation.mde)}"></label>
+          <label>显著性 α（双侧）
+            <select id="vdAlpha">
+              <option value="0.05" ${validation.alpha === "0.05" ? "selected" : ""}>0.05</option>
+              <option value="0.10" ${validation.alpha === "0.10" ? "selected" : ""}>0.10</option>
+            </select>
+          </label>
+          <label>功效 power
+            <select id="vdPower">
+              <option value="0.80" ${validation.power === "0.80" ? "selected" : ""}>80%</option>
+              <option value="0.90" ${validation.power === "0.90" ? "selected" : ""}>90%</option>
+            </select>
+          </label>
+          <label>处理占比
+            <select id="vdShare">
+              <option value="0.50" ${validation.share === "0.50" ? "selected" : ""}>50% 处理 / 50% 对照</option>
+              <option value="0.85" ${validation.share === "0.85" ? "selected" : ""}>85% 处理 / 15% 对照</option>
+              <option value="0.15" ${validation.share === "0.15" ? "selected" : ""}>15% 处理 / 85% 对照</option>
+            </select>
+          </label>
+        </div>
+        <div class="validation-output">
+          <div class="calc-cards" id="vdCards"></div>
+          <p class="formula-note" id="vdNote"></p>
+          <p class="form-error" id="vdError"></p>
+        </div>
+      </div>`;
+    $("#validationPanel").dataset.outcome = state.outcome;
+    updateValidationOutput();
+  }
+
+  function renderReview() {
+    const res = dataFor(state.outcome);
+    if (state.userModel && !MODELS.includes(state.userModel)) state.userModel = null;
+    $$("#reviewOutcomeToggle button").forEach((button) => button.classList.toggle("active", button.dataset.outcome === state.outcome));
+    $$("#lensToggle button").forEach((button) => button.classList.toggle("active", button.dataset.lens === state.lens));
+    $("#reviewKValue").textContent = `top-${Math.round(state.k * 100)}%`;
+    $$("#reviewCapacityButtons button").forEach((button) => button.classList.toggle("active", Math.abs(Number(button.dataset.k) - state.k) < 1e-9));
+    renderStrategyList(res);
+    renderEvidence(res, activeModel(res));
+    renderAudience(res);
+    ensureValidationDefaults(state.outcome);
+    if ($("#validationPanel").dataset.outcome !== state.outcome) renderValidationPanel();
+  }
+
+  /* ---------- Health view ---------- */
+
+  function renderHealth() {
+    const experiment = state.experiment;
+    const visit = experiment.ate.test.visit;
+    const conversion = experiment.ate.test.conversion;
+    $("#healthAte").innerHTML = `
+      <div class="health-card">
+        <span class="kicker">主结果 · visit</span>
+        <b>${pp(visit.ate)}</b>
+        <span>处理分配组 ${pct(visit.treated_rate)} vs 对照组 ${pct(visit.control_rate)} · 相对 ${pct(visit.relative_lift, 1)}<br>95% CI [${pp(visit.ci_low)}, ${pp(visit.ci_high)}]</span>
+      </div>
+      <div class="health-card">
+        <span class="kicker">次要结果 · conversion（稀疏）</span>
+        <b>${pp(conversion.ate, 3)}</b>
+        <span>处理分配组 ${pct(conversion.treated_rate, 2)} vs 对照组 ${pct(conversion.control_rate, 2)} · 95% CI [${pp(conversion.ci_low, 3)}, ${pp(conversion.ci_high, 3)}]<br>绝对 CI 略窄于 visit，但正例稀疏、相对不确定性更大</span>
+      </div>
+      <div class="health-card">
+        <span class="kicker">随机分组体检</span>
+        <b>|SMD| ${fmtNum(experiment.max_abs_smd, 3)}</b>
+        <span>${fmtInt(experiment.n_total)} 实验单元 · 12 个匿名特征 · 85% / 15% 处理分配 · 经验阈值 0.1<br>可观测特征未见明显失衡；不等于自动排除所有实现错误</span>
+      </div>`;
+    $("#balanceSummary").textContent = `|SMD| max ${fmtNum(experiment.max_abs_smd, 4)} · 12 个匿名特征`;
+    $("#balanceChart").innerHTML = balanceSVG();
+    $("#balanceNote").textContent =
+      "SMD = (处理组均值 − 对照组均值) / 合并标准差。处理分配（treatment）是随机分配状态；实际曝光（exposure）只记录是否看到广告，不能替代处理分配。";
+
+    const splitRows = ["train", "valid", "test"]
+      .map((name) => {
+        const split = experiment.by_split[name];
+        const total = Number(split.treated_n || 0) + Number(split.control_n || 0);
+        const label = { train: "训练", valid: "验证", test: "测试" }[name];
+        return `<tr><td><b>${label}</b> <span class="tag">${name}</span></td><td class="num">${fmtInt(total)}</td><td class="num">${fmtInt(split.treated_n)}</td><td class="num">${fmtInt(split.control_n)}</td><td class="num">${pct(split.treated_share, 1)}</td><td class="num">${pct(split.treated_visit_rate)} / ${pct(split.control_visit_rate)}</td></tr>`;
+      })
+      .join("");
+    $("#healthSplit").innerHTML = `
+      <div class="panel-head"><h2>切分与样本量</h2><span>固定种子 42 · 70 / 15 / 15</span></div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>切分</th><th class="num">总单元</th><th class="num">处理</th><th class="num">对照</th><th class="num">处理占比</th><th class="num">visit 处理/对照</th></tr></thead>
+          <tbody>${splitRows}</tbody>
+        </table>
+      </div>`;
+    $("#healthDefs").innerHTML = `
+      <div class="panel-head"><h2>读法清单</h2><span>先口径，后结论</span></div>
+      <ul class="kv-list">
+        <li><span>主 estimand</span><b>处理分配效应</b></li>
+        <li><span>随机切分</span><b>70 / 15 / 15</b></li>
+        <li><span>默认选模口径</span><b>验证集 top 5–30% 均值</b></li>
+        <li><span>测试集用途</span><b>最终报告一次</b></li>
+        <li><span>实际曝光（exposure）</span><b>仅描述，不替代 treatment</b></li>
+      </ul>
+      <p class="note">${esc(state.meta.method.selection)}</p>`;
+  }
+
+  /* ---------- Budget view ---------- */
 
   function interp(arr, k) {
     if (!arr || !arr.length) return null;
-    const sorted = [...arr].sort((a, b) => a.k - b.k);
+    const sorted = [...arr].sort((left, right) => left.k - right.k);
     if (k <= sorted[0].k) return sorted[0];
     if (k >= sorted[sorted.length - 1].k) return sorted[sorted.length - 1];
     let lo = sorted[0];
     let hi = sorted[sorted.length - 1];
-    for (let index = 0; index < sorted.length - 1; index++) {
+    for (let index = 0; index < sorted.length - 1; index += 1) {
       if (sorted[index].k <= k && k <= sorted[index + 1].k) {
         lo = sorted[index];
         hi = sorted[index + 1];
@@ -351,164 +591,334 @@
     const t = (k - lo.k) / (hi.k - lo.k || 1);
     const out = { ...lo };
     for (const key of ["per100k", "incremental_outcomes", "n_target"]) {
-      if (lo[key] != null && hi[key] != null) out[key] = lo[key] + (hi[key] - lo[key]) * t;
+      if (lo[key] !== null && lo[key] !== undefined && hi[key] !== null && hi[key] !== undefined) {
+        out[key] = lo[key] + (hi[key] - lo[key]) * t;
+      }
     }
     return out;
   }
+
   function budgetDefaults(outcome) {
     return outcome === "visit" ? { cost: 0.5, value: 20 } : { cost: 0.5, value: 800 };
   }
-  function simulateBudget() {
-    const b = state.budget;
-    const res = dataFor(b.outcome);
-    const k = b.k / 100;
-    const best = interp(res.budget, k);
-    const response = interp(res.budget_response, k);
-    const nTest = state.meta.stats.testN;
-    const nTarget = best?.n_target ?? k * nTest;
+
+  function budgetScenario(outcome, kFraction, cost, value) {
+    const res = dataFor(outcome);
+    const nTest = Number(res.n.test);
+    const best = interp(res.budget, kFraction);
+    const response = interp(res.budget_response, kFraction);
+    const nTarget = best?.n_target ?? kFraction * nTest;
     const ate = Number(res.test_ate || 0);
     const calc = (per100k) => {
       const inc = (per100k * nTarget) / 100000;
-      const value = inc * b.value;
-      const cost = nTarget * b.cost;
-      return { inc, value, cost, net: value - cost };
+      const valueTotal = inc * value;
+      const costTotal = nTarget * cost;
+      return { inc, value: valueTotal, cost: costTotal, net: valueTotal - costTotal };
     };
-    const bestCalc = best ? calc(best.per100k) : null;
-    const respCalc = response ? calc(response.per100k) : null;
-    const randomCalc = { inc: ate * nTarget, value: ate * nTarget * b.value, cost: nTarget * b.cost, net: ate * nTarget * b.value - nTarget * b.cost };
-    $("#budgetKValue").textContent = `${b.k}%`;
-    $("#budgetK").value = b.k;
-    $("#budgetCost").value = b.cost;
-    $("#budgetValue").value = b.value;
-    $$("#budgetOutcomeToggle button").forEach((button) => button.classList.toggle("active", button.dataset.outcome === b.outcome));
-    $("#budgetModelNote").textContent = `${outcomeLabel(b.outcome)}口径 · 最佳模型 ${MC[res.best_model]}；预算曲线来自预计算的缓存结果，不是实时训练。per100k 是处理等价尺度。`;
-    $("#budgetReadout").innerHTML = `
-      <div class="readout-cell"><b>${int(nTarget)}</b><span>目标人数</span><small>测试集 ${int(nTest)} × ${b.k}%</small></div>
-      <div class="readout-cell"><b>${int(bestCalc?.inc)}</b><span>预计增量${outcomeLabel(b.outcome)}</span><small>${MC[res.best_model]} · 每 10 万 ${int(best?.per100k)}</small></div>
-      <div class="readout-cell"><b>${signedInt(bestCalc?.net)}</b><span>情景净价值（元）</span><small>价值 ${int(bestCalc?.value)} − 成本 ${int(bestCalc?.cost)}</small></div>
-      <div class="readout-cell"><b>${signedInt(randomCalc.net)}</b><span>随机投放净价值（元）</span><small>同容量基准</small></div>`;
-    $("#budgetCompare").innerHTML = [
-      ["Uplift / 最佳模型（" + MC[res.best_model] + "）", bestCalc, "best"],
-      ["响应模型", respCalc, ""],
-      ["随机投放（全量 ATE）", randomCalc, ""],
-    ]
-      .map(([name, calcRow, cls]) => `<div class="compare-box ${cls}"><div class="name">${esc(name)}</div><div class="val">${calcRow ? signedInt(calcRow.net) : "—"}</div><div class="sub">${calcRow ? `增量${outcomeLabel(b.outcome)} ${int(calcRow.inc)} 次 · 价值 ${int(calcRow.value)} − 成本 ${int(calcRow.cost)} 元` : ""}</div></div>`)
-      .join("");
+    return {
+      res,
+      nTest,
+      nTarget,
+      best,
+      response,
+      bestCalc: best ? calc(best.per100k) : null,
+      responseCalc: response ? calc(response.per100k) : null,
+      randomCalc: { inc: ate * nTarget, value: ate * nTarget * value, cost: nTarget * cost, net: ate * nTarget * value - nTarget * cost },
+    };
+  }
+
+  function budgetChartSVG(scenario, budget) {
+    const res = scenario.res;
     const W = 700;
     const H = 280;
     const L = 66;
     const R = 20;
     const T = 18;
     const B = 40;
-    const ks = [];
+    const xs = [];
     const bestLine = [];
-    const respLine = [];
+    const responseLine = [];
     const randomLine = [];
+    const nTest = scenario.nTest;
     for (let kk = 2; kk <= 50; kk += 1) {
-      const frac = kk / 100;
-      const bestAt = interp(res.budget, frac);
-      const respAt = interp(res.budget_response, frac);
-      if (!bestAt || !respAt) continue;
-      const nt = bestAt.n_target ?? frac * nTest;
-      ks.push(kk);
-      bestLine.push((bestAt.per100k * nt / 100000) * b.value - nt * b.cost);
-      respLine.push((respAt.per100k * nt / 100000) * b.value - nt * b.cost);
-      randomLine.push(ate * nt * b.value - nt * b.cost);
+      const fraction = kk / 100;
+      const bestAt = interp(res.budget, fraction);
+      const responseAt = interp(res.budget_response, fraction);
+      if (!bestAt || !responseAt) continue;
+      const nt = bestAt.n_target ?? fraction * nTest;
+      xs.push(kk);
+      bestLine.push(((bestAt.per100k * nt) / 100000) * budget.value - nt * budget.cost);
+      responseLine.push(((responseAt.per100k * nt) / 100000) * budget.value - nt * budget.cost);
+      randomLine.push(Number(res.test_ate || 0) * nt * budget.value - nt * budget.cost);
     }
-    const all = [...bestLine, ...respLine, ...randomLine];
+    const all = [...bestLine, ...responseLine, ...randomLine];
     const ymax = Math.max(1, ...all) * 1.12;
     const ymin = Math.min(0, ...all) * 1.15;
     const x = (value) => L + ((value - 2) / 48) * (W - L - R);
     const y = (value) => T + (1 - (value - ymin) / Math.max(1, ymax - ymin)) * (H - T - B);
-    let svg = `<svg viewBox="0 0 ${W} ${H}" class="sim-svg" role="img" aria-label="情景净价值 vs 覆盖比例">`;
-    for (let i = 0; i <= 4; i++) {
-      const value = ymin + ((ymax - ymin) * i) / 4;
-      svg += `<line x1="${L}" x2="${W - R}" y1="${y(value)}" y2="${y(value)}" class="grid-line"/><text x="${L - 7}" y="${y(value) + 3}" text-anchor="end" class="axis-text">${Math.round(value / 1000)}k</text>`;
+    let svg = `<svg viewBox="0 0 ${W} ${H}" class="sim-svg" role="img" aria-label="情景净价值 vs 可触达比例">`;
+    for (let index = 0; index <= 4; index += 1) {
+      const value = ymin + ((ymax - ymin) * index) / 4;
+      svg += `<line x1="${L}" x2="${W - R}" y1="${y(value).toFixed(1)}" y2="${y(value).toFixed(1)}" class="grid-line"/>`;
+      svg += `<text x="${L - 7}" y="${(y(value) + 3).toFixed(1)}" text-anchor="end" class="axis-text">${Math.round(value / 1000)}k</text>`;
     }
     [2, 10, 20, 30, 40, 50].forEach((value) => {
-      svg += `<text x="${x(value)}" y="${H - B + 16}" text-anchor="middle" class="axis-text">${value}%</text>`;
+      svg += `<text x="${x(value).toFixed(1)}" y="${H - B + 16}" text-anchor="middle" class="axis-text">${value}%</text>`;
     });
-    if (ymin < 0) svg += `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="rgba(30,25,49,.35)" stroke-width="1"/>`;
-    const lines = [
+    if (ymin < 0) svg += `<line x1="${L}" x2="${W - R}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" stroke="rgba(30,25,49,.35)" stroke-width="1"/>`;
+    [
       ["best", bestLine, COLORS[res.best_model], 2.8],
-      ["response", respLine, COLORS.response, 1.8],
+      ["response", responseLine, COLORS.response, 1.8],
       ["random", randomLine, COLORS.random, 1.7],
-    ];
-    lines.forEach(([name, values, color, width]) => {
-      const path = ks.map((kk, index) => `${index ? "L" : "M"} ${x(kk).toFixed(1)} ${y(values[index]).toFixed(1)}`).join(" ");
+    ].forEach(([name, values, color, width]) => {
+      const path = xs.map((kk, index) => `${index ? "L" : "M"} ${x(kk).toFixed(1)} ${y(values[index]).toFixed(1)}`).join(" ");
       svg += `<path d="${path}" fill="none" stroke="${color}" stroke-width="${width}" stroke-dasharray="${name === "best" ? "" : "5 4"}" stroke-linejoin="round"/>`;
     });
-    svg += `<line x1="${x(b.k)}" x2="${x(b.k)}" y1="${T}" y2="${H - B}" stroke="rgba(30,25,49,.42)" stroke-dasharray="3 4"/>`;
-    if (bestCalc) svg += `<circle cx="${x(b.k)}" cy="${y(bestCalc.net)}" r="5" fill="${COLORS[res.best_model]}" stroke="#fff" stroke-width="1.6"/>`;
+    svg += `<line x1="${x(budget.k).toFixed(1)}" x2="${x(budget.k).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="rgba(30,25,49,.42)" stroke-dasharray="3 4"/>`;
+    if (scenario.bestCalc) {
+      svg += `<circle cx="${x(budget.k).toFixed(1)}" cy="${y(scenario.bestCalc.net).toFixed(1)}" r="5" fill="${COLORS[res.best_model]}" stroke="#fff" stroke-width="1.6"/>`;
+    }
     svg += `<text x="${(L + W - R) / 2}" y="${H - 5}" text-anchor="middle" class="axis-title">可触达比例 K（测试集口径）</text>`;
     svg += `<text x="14" y="${(T + H - B) / 2}" text-anchor="middle" class="axis-title" transform="rotate(-90 14 ${(T + H - B) / 2})">情景净价值（元，示意）</text></svg>`;
-    $("#budgetChart").innerHTML = svg;
-    $("#budgetLegend").innerHTML = `<span><i style="background:${COLORS[res.best_model]}"></i>最佳模型</span><span><i style="background:${COLORS.response}"></i>响应模型</span><span><i style="background:${COLORS.random}"></i>随机投放</span>`;
-    $("#budgetNote").textContent = `口径：per100k 是处理等价尺度，假设选中目标全部进入处理分配时每 10 万目标的增量${outcomeLabel(b.outcome)}；情景净价值 = 增量${outcomeLabel(b.outcome)} × 每次${outcomeLabel(b.outcome)}价值 − 目标人数 × 单次触达成本。默认成本/价值只是示意假设，不是 Criteo 的真实商业参数，也不是收益预测。${b.outcome === "conversion" ? " conversion 是稀疏事件，正例少、相对不确定性更大，预算结果只作参考。" : ""}`;
+    return svg;
   }
-  function renderBudget() {
-    const defaults = budgetDefaults(state.budget.outcome);
-    if (state.budget.outcome !== state.budget._lastOutcome) {
+
+  function ensureBudgetDefaults() {
+    if (state.budget._lastOutcome !== state.budget.outcome) {
+      const defaults = budgetDefaults(state.budget.outcome);
       state.budget.cost = defaults.cost;
       state.budget.value = defaults.value;
       state.budget._lastOutcome = state.budget.outcome;
     }
-    simulateBudget();
   }
 
+  function updateBudgetOutputs() {
+    const budget = state.budget;
+    const kFraction = budget.k / 100;
+    const scenario = budgetScenario(budget.outcome, kFraction, budget.cost, budget.value);
+    const res = scenario.res;
+    $("#budgetKValue").textContent = `${budget.k}%`;
+    $("#budgetReadouts").innerHTML = `
+      <div class="readout-cell"><b>${fmtInt(scenario.nTarget)}</b><span>目标人数</span><small>测试集 ${fmtInt(scenario.nTest)} × ${budget.k}%</small></div>
+      <div class="readout-cell highlight"><b>${fmtInt(scenario.bestCalc?.inc)}</b><span>预计增量${outcomeLabel(budget.outcome)}</span><small>${MC[res.best_model]} · 每 10 万 ${fmtInt(scenario.best?.per100k)}</small></div>
+      <div class="readout-cell"><b>${signedInt(scenario.bestCalc?.net)}</b><span>情景净价值（元，示意）</span><small>价值 ${fmtInt(scenario.bestCalc?.value)} − 成本 ${fmtInt(scenario.bestCalc?.cost)}</small></div>
+      <div class="readout-cell"><b>${signedInt(scenario.randomCalc.net)}</b><span>随机投放净价值（元，示意）</span><small>同容量对照基准</small></div>`;
+    $("#budgetChart").innerHTML = budgetChartSVG(scenario, budget);
+    $("#budgetLegend").innerHTML =
+      `<span><i style="background:${COLORS[res.best_model]}"></i>默认策略（${MC[res.best_model]}）</span>` +
+      `<span><i style="background:${COLORS.response}"></i>响应模型</span>` +
+      `<span><i style="background:${COLORS.random}"></i>随机投放</span>`;
+    $("#budgetModelNote").textContent = `${outcomeLabel(budget.outcome)}口径 · 默认策略 ${MC[res.best_model]}${res.best_model === "response" ? "（与响应模型相同）" : ""}；预算曲线来自预计算缓存，不是实时训练。`;
+    $("#budgetNote").textContent =
+      `口径：per100k 是处理等价尺度，假设选中目标全部进入处理分配时每 10 万目标的增量${outcomeLabel(budget.outcome)}；` +
+      `情景净价值 = 增量${outcomeLabel(budget.outcome)} × 每次${outcomeLabel(budget.outcome)}价值 − 目标人数 × 单次触达成本。` +
+      `默认成本/价值只是示意假设，不是 Criteo 的真实商业参数，也不是收益预测。${budget.outcome === "conversion" ? " conversion 是稀疏事件，正例少、相对不确定性更大，预算结果只作参考。" : ""}`;
+  }
+
+  function renderBudget() {
+    ensureBudgetDefaults();
+    const budget = state.budget;
+    $$("#budgetOutcomeToggle button").forEach((button) => button.classList.toggle("active", button.dataset.outcome === budget.outcome));
+    $("#budgetK").value = budget.k;
+    $("#budgetCost").value = budget.cost;
+    $("#budgetValue").value = budget.value;
+    $("#budgetValueLabelText").textContent = `单次${outcomeLabel(budget.outcome)}价值（元）`;
+    updateBudgetOutputs();
+  }
+
+  /* ---------- Method view ---------- */
+
   function renderMethod() {
-    const m = state.meta;
-    const v = state.visit;
-    const c = state.conversion;
+    const meta = state.meta;
+    const experiment = state.experiment;
     $("#methodContent").innerHTML = `
-      <div class="page-heading"><div><h1>方法</h1><p>读数字前先确认口径：实验分配、增量、容量、成本价值是四件不同的事。</p></div></div>
+      <div class="page-head">
+        <h1>方法与数据</h1>
+        <p>读数字前先确认口径：处理分配、增量、容量、成本价值与下一轮设计是五件不同的事。</p>
+      </div>
       <div class="method-grid">
         <section class="method-card">
-          <h2>这个实验台做什么</h2>
-          <p>给定可触达容量与结果口径，先检查随机分组，再比较响应模型、T-learner 与 X-learner 在 top-K 容量下的观测增量；预算模拟把 policy result 与示意成本/价值分开。</p>
-          <p>主结果是 visit，conversion 是稀疏次要结果。exposure 仅记录实际曝光，不替代 treatment 分配。</p>
+          <h2>这个评审台做什么</h2>
+          <p>给定结果口径与触达容量，先检查随机实验，再比较响应模型、T-learner 与 X-learner 在当前容量下的观测增量；默认按验证集 top 5–30% 平均观测增量选择候选策略，测试集只作最终报告。</p>
+          <p>主结果是 visit，conversion 是稀疏次要结果。exposure 仅记录实际曝光，不替代 treatment 分配。整体 AUUC 是可切换的审阅视角，不改变默认选择规则。</p>
+          <p>评审台还提供下一轮验证设计（样本量/功效）与 Markdown 评审 memo；预算压力测试把策略结果与情景净价值分开。</p>
         </section>
         <section class="method-card">
           <h2>核心口径</h2>
           <ul>
-            <li><b>ATE：</b>${esc(m.method.ate)}</li>
-            <li><b>Uplift：</b>${esc(m.method.uplift)}</li>
-            <li><b>Top-K：</b>${esc(m.method.topk)}</li>
-            <li><b>Qini / AUUC：</b>${esc(m.method.qini)}</li>
-            <li><b>选择：</b>${esc(m.method.selection)}</li>
-            <li><b>Conversion：</b>${esc(m.method.conversion)}</li>
-            <li><b>Policy result：</b>${esc(m.method.policyResult)}</li>
-            <li><b>Net policy value：</b>${esc(m.method.netPolicyValue)}</li>
+            <li><b>ATE：</b>${esc(meta.method.ate)}</li>
+            <li><b>Uplift：</b>${esc(meta.method.uplift)}</li>
+            <li><b>Top-K：</b>${esc(meta.method.topk)}</li>
+            <li><b>Qini / AUUC：</b>${esc(meta.method.qini)}</li>
+            <li><b>选择：</b>${esc(meta.method.selection)}</li>
+            <li><b>Conversion：</b>${esc(meta.method.conversion)}</li>
+            <li><b>策略结果：</b>${esc(meta.method.policyResult)}</li>
+            <li><b>情景净价值：</b>${esc(meta.method.netPolicyValue)}</li>
           </ul>
         </section>
         <section class="method-card">
           <h2>数据与实现</h2>
           <ul>
-            <li>${int(state.experiment.n_total)} 行 Criteo 实验单元；随机切分 70% / 15% / 15%，训练 ${int(v.n.train)}、验证 ${int(v.n.valid)}、测试 ${int(v.n.test)}；测试集处理分配 ${pct(state.meta.stats.treatedShare, 0)} / ${pct(1 - state.meta.stats.treatedShare, 0)}。</li>
+            <li>${fmtInt(experiment.n_total)} 行 Criteo 实验单元；固定 revision；随机切分 70% / 15% / 15%（种子 42）；测试集处理分配 85% / 15%。</li>
             <li>响应模型：只训练处理组的结果概率；T-learner：处理组/对照组各一个 LightGBM 分类器，差值即 uplift；X-learner：两个结果模型 → 插补效应 → 两个回归器，再按倾向加权。</li>
-            <li>visit：验证集 top 5–30% 平均 uplift 选中 ${MC[v.best_model]}；top-5% 观测 uplift ${pp(policyRow(v, 0.05, v.best_model)?.uplift)}，随机 ${pp(policyRow(v, 0.05, "random")?.uplift)}。</li>
-            <li>conversion：验证集选中 ${MC[c.best_model]}，top-10% 观测 uplift ${pp(policyRow(c, 0.10, c.best_model)?.uplift)}；正例稀疏，仅作次要结果。</li>
+            <li>visit：验证集 top 5–30% 均值选中 ${MC[state.visit.best_model]}；conversion 验证集选中 ${MC[state.conversion.best_model]}（稀疏次要结果）。</li>
+            <li>工作台只读取 <code>docs/data/{meta,experiment,visit,conversion}.json</code>；原始 gzip 与 Parquet 不入库，<code>python -m incrementlab all</code> 可复现。</li>
           </ul>
         </section>
         <section class="method-card">
           <h2>边界</h2>
           <ul>
-            <li>f0–f11 是匿名特征，不能解释成年龄、消费力等业务字段；特征区间只是下一轮实验假设。</li>
-            <li>top-K uplift 是测试集点估计；没有计算 top-K 或模型差值 CI，不能把候选模型间差值称为显著。</li>
-            <li>成本与价值参数是模拟器假设，不是 Criteo 的真实商业参数；净价值不是观察到的利润。</li>
+            <li>f0–f11 是匿名特征，不能解释成年龄、消费力等业务字段；十分位与特征区间只是下一轮实验假设，不是可部署人群包。</li>
+            <li>top-K uplift 是测试集点估计；项目没有计算 top-K 或模型差值 CI，不能把候选之间的差值称为显著。</li>
+            <li>成本与价值参数是模拟器假设，不是 Criteo 的真实商业参数；情景净价值不是观察到的利润。</li>
             <li>随机化支持总体 ATE 的识别；Uplift 模型估计的 CATE 仍依赖模型设定。单一广告平台与历史时段限制外部效度。</li>
+            <li>下一轮验证设计使用二比例正态近似，是样本量规划参考，不是当前实验的推断。</li>
           </ul>
         </section>
-      </div>
-      <section class="method-card" style="margin-top:16px">
-        <h2>数据来源与复现</h2>
-        <p><code>${esc(m.source.dataset)}</code> · <code>${esc(m.source.file)}</code>，固定 revision <code>${esc(m.source.revision)}</code>；${int(m.source.bytes)} 字节；SHA256 <code>${esc(m.source.sha256)}</code>。</p>
-        <p>引用：${esc(m.source.citation)}。许可：${esc(m.source.license)}。工作台只读取 <code>docs/data/{meta,experiment,visit,conversion}.json</code>；原始 gzip 与 Parquet 不入库，<code>python -m incrementlab all</code> 可复现。</p>
-      </section>`;
+        <section class="method-card wide">
+          <h2>数据来源与复现</h2>
+          <p><code>${esc(meta.source.dataset)}</code> · <code>${esc(meta.source.file)}</code>，固定 revision <code>${esc(meta.source.revision)}</code>；${fmtInt(meta.source.bytes)} 字节；SHA256 <code>${esc(meta.source.sha256)}</code>。</p>
+          <p>引用：${esc(meta.source.citation)}。许可：${esc(meta.source.license)}。原始 gzip 与 Parquet 不入库，<code>python -m incrementlab all</code> 可复现。</p>
+          <p class="formula-note">术语与决策边界见 GLOSSARY.md、ADR 0001–0003 与 README；它们随仓库公开。</p>
+          <div class="method-links">
+            <a href="https://github.com/qq3505671095-coder/incrementlab/blob/main/GLOSSARY.md" target="_blank" rel="noopener">GLOSSARY.md ↗</a>
+            <a href="https://github.com/qq3505671095-coder/incrementlab/blob/main/docs/adr/0001-select-by-top-k-policy-value.md" target="_blank" rel="noopener">ADR 0001 ↗</a>
+            <a href="https://github.com/qq3505671095-coder/incrementlab/blob/main/docs/adr/0003-candidate-strategy-review-workbench.md" target="_blank" rel="noopener">ADR 0003 ↗</a>
+            <a href="https://github.com/qq3505671095-coder/incrementlab/blob/main/README.md" target="_blank" rel="noopener">README ↗</a>
+          </div>
+        </section>
+      </div>`;
+  }
+
+  /* ---------- Memo / export ---------- */
+
+  function memoBudget() {
+    const outcome = state.outcome;
+    const defaults = budgetDefaults(outcome);
+    const useCurrent = state.budget.outcome === outcome;
+    const k = useCurrent ? state.budget.k : 10;
+    const cost = useCurrent ? state.budget.cost : defaults.cost;
+    const value = useCurrent ? state.budget.value : defaults.value;
+    return { outcome, k, cost, value, scenario: budgetScenario(outcome, k / 100, cost, value) };
+  }
+
+  function memoMarkdown() {
+    const res = dataFor(state.outcome);
+    const model = activeModel(res);
+    const row = policyRow(res, state.k, model) || {};
+    const randomRow = policyRow(res, state.k, "random") || {};
+    const multiple = row.uplift && randomRow.uplift ? row.uplift / randomRow.uplift : null;
+    const validation = computeValidation();
+    const budget = memoBudget();
+    const scenario = budget.scenario;
+    const candidates = MODELS.map(
+      (candidate) =>
+        `${MC[candidate]} 验证均值 ${pp(res.policy_valid?.[candidate]?.avg_5_30)} / 测试 top-${Math.round(state.k * 100)}% ${pp(policyRow(res, state.k, candidate)?.uplift)}`
+    ).join("；");
+    const validationLine = validation.error
+      ? `验证设计参数待修正：${validation.error}`
+      : `基线 ${fmtNum(validation.baselinePct, 2)}% → ${fmtNum(validation.treated * 100, 2)}%（MDE ${fmtNum(validation.mdePp, 2)}pp）· α=${fmtNum(validation.alpha, 2)} · 功效 ${pct(validation.power, 0)} · 处理占比 ${pct(validation.share, 0)} → 总样本 ${fmtInt(validation.totalN)}（处理 ${fmtInt(validation.treatmentN)} / 对照 ${fmtInt(validation.controlN)}）`;
+    const lines = [
+      "# IncrementLab 策略评审 memo",
+      "",
+      `> 生成时间：${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC · 数据：Criteo Uplift v2.1（固定 revision，CC BY-NC-SA 4.0） · 在线工具：https://qq3505671095-coder.github.io/incrementlab/`,
+      "",
+      "## 评审设置",
+      "",
+      `- 结果口径：${state.outcome}（${outcomeLabel(state.outcome)}）`,
+      `- 触达容量：top-${Math.round(state.k * 100)}%（目标 ${fmtInt(row.n_target)} 测试单元）`,
+      `- 选择口径视角：${lensLabel(state.lens)}`,
+      `- 当前查看候选策略：${MC[model]}${state.userModel ? "（手动查看）" : "（视角默认）"}`,
+      `- 默认口径选中：${MC[res.best_model]} · 整体 AUUC 视角胜出：${MC[lensWinner(res, "auuc")]}`,
+      "",
+      "## 证据读数",
+      "",
+      `- 观测${outcomeLabel(state.outcome)}增量：${pp(row.uplift)}；随机投放基线 ${pp(randomRow.uplift)}${multiple ? `（${fmtNum(multiple, 1)}×）` : ""}`,
+      `- 每 10 万触达增量（处理等价）：${fmtInt(row.per100k)}；不含成本/价值，也不表示全员实际曝光`,
+      `- 候选策略：${candidates}`,
+      `- 口径与冲突：${conflictText(res)}`,
+      "",
+      "## 下一轮验证设计（二比例正态近似）",
+      "",
+      `- ${validationLine}`,
+      "- 对照组可视为随机 holdout；若实际只能留 10% holdout，请把处理占比改为 90% 重新估算。该计算是下一轮设计参考，不是当前结果的推断。",
+      "",
+      "## 预算压力（示意假设）",
+      "",
+      `- 可触达比例 ${budget.k}% · 单次触达成本 ${fmtNum(budget.cost, 2)} 元 · 单次${outcomeLabel(budget.outcome)}价值 ${fmtNum(budget.value, 2)} 元`,
+      `- 预计增量${outcomeLabel(budget.outcome)} ${fmtInt(scenario.bestCalc?.inc)} 次 · 情景净价值 ${signedInt(scenario.bestCalc?.net)} 元（示意）`,
+      `- 随机投放净价值 ${signedInt(scenario.randomCalc.net)} 元（同容量基准，示意）`,
+      "- 金额来自可调的成本/价值假设，不是 Criteo 商业参数、真实利润或收益预测。",
+      "",
+      "## 边界与提醒",
+      "",
+      "- 主 estimand 是 treatment 处理分配效应；exposure 仅记录实际曝光，不替代处理分配。",
+      "- top-K uplift 是测试集点估计；没有计算 top-K 或模型差值 CI，不能把候选之间的差值称为显著（例如 visit top-10% 的 X-learner 6.21pp 对响应模型 5.01pp 需独立实验复测）。",
+      "- f0–f11 为匿名特征，十分位与特征区间是探索性证据，不能翻译成业务人群标签或部署规则。",
+      "- 数据来自单一广告平台与历史时段，外部效度有限；conversion 是稀疏次要结果。",
+      "",
+    ];
+    return lines.join("\n");
+  }
+
+  function markdownToHtml(markdown) {
+    let html = "";
+    let inList = false;
+    for (const line of markdown.split("\n")) {
+      if (line.startsWith("- ")) {
+        if (!inList) {
+          html += "<ul>";
+          inList = true;
+        }
+        html += `<li>${esc(line.slice(2))}</li>`;
+        continue;
+      }
+      if (inList) {
+        html += "</ul>";
+        inList = false;
+      }
+      if (line.startsWith("## ")) html += `<h2>${esc(line.slice(3))}</h2>`;
+      else if (line.startsWith("# ")) html += `<h1>${esc(line.slice(2))}</h1>`;
+      else if (line.startsWith("> ")) html += `<p class="memo-meta">${esc(line.slice(2))}</p>`;
+      else if (line.trim()) html += `<p>${esc(line)}</p>`;
+    }
+    if (inList) html += "</ul>";
+    return html;
+  }
+
+  function downloadFile(filename, content, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  function flashButton(button, text) {
+    if (!button) return;
+    if (!button.dataset.label) button.dataset.label = button.textContent;
+    button.textContent = text;
+    clearTimeout(button._flashTimer);
+    button._flashTimer = setTimeout(() => {
+      button.textContent = button.dataset.label;
+    }, 1700);
+  }
+
+  /* ---------- Navigation / init ---------- */
+
+  function viewFromHash() {
+    const raw = location.hash.replace(/^#\/?/, "").split("?")[0];
+    if (raw === "lab" || raw === "models" || raw === "audience") return "review";
+    if (["review", "health", "budget", "method"].includes(raw)) return raw;
+    return "review";
   }
 
   function showView(view, updateHash = true) {
-    if (!["lab", "models", "audience", "budget", "method"].includes(view)) return;
+    if (!["review", "health", "budget", "method"].includes(view)) view = "review";
     state.view = view;
     $$(".nav-tab").forEach((button) => button.classList.toggle("active", button.dataset.view === view));
     $$(".view").forEach((panel) => {
@@ -516,10 +926,12 @@
       panel.hidden = !active;
       panel.classList.toggle("active", active);
     });
-    if (updateHash) history.replaceState(null, "", `#${view}`);
-    if (view === "lab") renderLab();
-    if (view === "models") renderModels();
-    if (view === "audience") renderAudience();
+    if (updateHash) {
+      history.replaceState(null, "", `#${view}`);
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
+    if (view === "review") renderReview();
+    if (view === "health") renderHealth();
     if (view === "budget") renderBudget();
     if (view === "method") renderMethod();
   }
@@ -532,51 +944,71 @@
         showView(link.dataset.viewLink);
       })
     );
-    $("#labOutcomeToggle").addEventListener("click", (event) => {
+    $("#reviewOutcomeToggle").addEventListener("click", (event) => {
       const button = event.target.closest("[data-outcome]");
       if (!button) return;
-      state.labOutcome = button.dataset.outcome;
-      renderLab();
+      state.outcome = button.dataset.outcome;
+      state.userModel = null;
+      state.budget.outcome = state.outcome;
+      renderReview();
     });
-    $("#labCapacityButtons").addEventListener("click", (event) => {
+    $("#reviewCapacityButtons").addEventListener("click", (event) => {
       const button = event.target.closest("[data-k]");
       if (!button) return;
-      state.labK = Number(button.dataset.k);
-      renderLab();
+      state.k = Number(button.dataset.k);
+      renderReview();
     });
-    $("#labModel").addEventListener("change", (event) => {
-      state.labModel = event.target.value;
-      renderLab();
-    });
-    $("#modelOutcomeToggle").addEventListener("click", (event) => {
-      const button = event.target.closest("[data-outcome]");
+    $("#lensToggle").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-lens]");
       if (!button) return;
-      state.modelOutcome = button.dataset.outcome;
-      renderModels();
+      state.lens = button.dataset.lens;
+      state.userModel = null;
+      renderReview();
     });
-    $("#audienceOutcomeToggle").addEventListener("click", (event) => {
-      const button = event.target.closest("[data-outcome]");
+    $("#strategyList").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-model]");
       if (!button) return;
-      state.audienceOutcome = button.dataset.outcome;
-      renderAudience();
+      const model = button.dataset.model;
+      const res = dataFor(state.outcome);
+      const defaultModel = lensWinner(res, state.lens);
+      if (state.userModel === model || model === defaultModel) state.userModel = null;
+      else state.userModel = model;
+      renderReview();
+    });
+    $("#evidenceHead").addEventListener("click", (event) => {
+      if (!event.target.closest("[data-reset-model]")) return;
+      state.userModel = null;
+      renderReview();
+    });
+    $("#validationPanel").addEventListener("input", (event) => {
+      if (event.target.id === "vdBaseline") state.validation.baseline = event.target.value;
+      if (event.target.id === "vdMde") state.validation.mde = event.target.value;
+      if (event.target.id === "vdBaseline" || event.target.id === "vdMde") updateValidationOutput();
+    });
+    $("#validationPanel").addEventListener("change", (event) => {
+      if (event.target.id === "vdAlpha") state.validation.alpha = event.target.value;
+      if (event.target.id === "vdPower") state.validation.power = event.target.value;
+      if (event.target.id === "vdShare") state.validation.share = event.target.value;
+      if (["vdAlpha", "vdPower", "vdShare"].includes(event.target.id)) updateValidationOutput();
     });
     $("#budgetOutcomeToggle").addEventListener("click", (event) => {
       const button = event.target.closest("[data-outcome]");
       if (!button) return;
       state.budget.outcome = button.dataset.outcome;
+      ensureBudgetDefaults();
       renderBudget();
     });
     $("#budgetK").addEventListener("input", (event) => {
       state.budget.k = Number(event.target.value);
-      simulateBudget();
+      updateBudgetOutputs();
     });
     $("#budgetCost").addEventListener("input", (event) => {
       state.budget.cost = Math.max(0, Number(event.target.value) || 0);
-      simulateBudget();
+      updateBudgetOutputs();
     });
     $("#budgetValue").addEventListener("input", (event) => {
       state.budget.value = Math.max(0, Number(event.target.value) || 0);
-      simulateBudget();
+      updateBudgetOutputs();
     });
     $("#budgetReset").addEventListener("click", () => {
       const defaults = budgetDefaults(state.budget.outcome);
@@ -584,31 +1016,32 @@
       state.budget.value = defaults.value;
       renderBudget();
     });
-    window.addEventListener("hashchange", () => {
-      const view = location.hash.replace("#", "");
-      if (["lab", "models", "audience", "budget", "method"].includes(view)) showView(view, false);
+    $("#exportMemoBtn").addEventListener("click", (event) => {
+      downloadFile(`incrementlab_review_memo_${state.outcome}_top${Math.round(state.k * 100)}.md`, memoMarkdown(), "text/markdown;charset=utf-8");
+      flashButton(event.currentTarget, "已导出 memo");
     });
+    $("#printMemoBtn").addEventListener("click", () => {
+      $("#printMemo").innerHTML = markdownToHtml(memoMarkdown());
+      window.print();
+    });
+    window.addEventListener("hashchange", () => showView(viewFromHash(), false));
   }
 
   async function init() {
     try {
       await loadData();
     } catch (error) {
-      $("#view-lab .lab-wrap").innerHTML = `<div class="panel"><div class="panel-body">数据加载失败：${esc(error.message)}</div></div>`;
+      $("#view-review .review-wrap").innerHTML = `<div class="error-box">数据加载失败：${esc(error.message)}</div>`;
       return;
     }
-    const modelSelect = $("#labModel");
-    modelSelect.innerHTML = ['<option value="auto">自动（验证集选中）</option>', ...MODELS.map((model) => `<option value="${model}">${MC[model]}</option>`)].join("");
-    modelSelect.value = "auto";
-    renderStatusStrip();
-    renderLab();
-    renderModels();
-    renderAudience();
-    renderBudget();
-    renderMethod();
+    $("#reviewCapacityButtons").innerHTML = KS.map(
+      (k) => `<button type="button" data-k="${k}">${Math.round(k * 100)}%</button>`
+    ).join("");
     attachEvents();
-    const hash = location.hash.replace("#", "");
-    showView(["lab", "models", "audience", "budget", "method"].includes(hash) ? hash : "lab", false);
+    ensureValidationDefaults(state.outcome);
+    renderValidationPanel();
+    showView(viewFromHash(), false);
+    document.documentElement.dataset.ready = "1";
   }
 
   init();

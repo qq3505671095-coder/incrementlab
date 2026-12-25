@@ -1,49 +1,58 @@
 # IncrementLab 项目交接
 
-更新时间：2026-12-25（北京时间）
+更新时间：2026-12-25（UTC）
 
 ## 当前状态
 
 - 在线工具：https://qq3505671095-coder.github.io/incrementlab/ （`main` / `docs`）
 - 仓库：https://github.com/qq3505671095-coder/incrementlab
 - 本地：`D:\codex\incrementlab`
-- 定位：Criteo 随机实验的“增量实验台”。先检查实验，再按触达容量比较候选策略，最后在明确假设下模拟预算；不是投放系统或 ROI 承诺。
+- 定位：有限触达容量下的**候选策略主从评审台**。先检查随机实验，再按容量比较候选策略的验证选择与测试证据，做预算压力测试与下一轮验证设计，并导出评审 memo；不是投放系统、部署人群包或利润承诺。
 - 数据：`criteo/criteo-uplift` · `criteo-research-uplift-v2.1.csv.gz`，revision `2424920019e49d52d72c13ac1143ec5d53af276b`，311,422,618 字节，SHA256 `2716e1bf0fd157a93b5bf86924d9088419dfbac2022c6cd90030220634f616dc`，CC BY-NC-SA 4.0；原始 gzip / Parquet 不入库。
 
 ## 当前工具形态
 
-- **实验台**：默认首屏；结果口径（visit / conversion）、触达容量（top 5/10/15/20/30/50%）、候选策略（自动/响应/T/X）控制；读数、Qini 曲线与 top-K 模型表同步更新；下方是 12 特征 SMD 分组体检。
-- **模型对比**：visit / conversion 切换；响应、T-learner、X-learner 的 AUUC、验证 top 5–30% 均值、验证与测试 top-K；Qini 与 top-K 表。
-- **人群策略**：十分位柱状图（带 95% CI）、十分位明细、匿名特征区间候选；明确是探索性假设，不是可部署人群包。
-- **预算模拟**：可调 K、单次触达成本、单次访问/转化价值；显示 policy result、情景净价值、随机/响应对照与净价值曲线。
-- **方法**：口径、模型结构、数据切分、源数据与边界。
+- **评审台（首屏）**：顶部常驻结果口径（visit / conversion）、触达容量（5%–50%）、选择口径视角（默认 top-K 验证 / 整体 AUUC 视角）；左侧列响应模型 / T-learner / X-learner 三个候选策略（验证 top 5–30% 均值、测试 top-K 观测增量、每 10 万触达增量、默认/AUUC 标记）；右侧是所选策略的读数、口径冲突说明、Qini 曲线、当前容量策略表。十分位与匿名特征区间收在可展开的“探索性证据”。
+- **下一轮验证设计**：评审台内嵌二比例样本量/功效计算（基线率、MDE pp、α、功效、处理占比），输出总样本/处理/对照，并提示随机 holdout 所需规模；纯设计参考。
+- **评审 memo**：`导出评审 memo .md` 或 `打印 / PDF`（打印时只输出 memo）；包含口径、容量、视角、当前策略、冲突、候选读数、验证设计、预算假设与边界。
+- **实验体检**：visit / conversion ATE 与 95% CI、12 个匿名特征 SMD 平衡图、70/15/15 切分样本量表、口径清单。
+- **预算压力**：可调结果口径、触达比例、单次触达成本、单次结果价值；显示策略结果、情景净价值、随机投放对照与净价值曲线；与默认策略/响应模型对比。
+- **方法与数据**：术语与口径、数据与实现、边界、来源与复现、GLOSSARY / ADR / README 链接。
+- 一级导航为「评审台 / 实验体检 / 预算压力 / 方法与数据」；旧 hash `#lab`、`#models`、`#audience` 兼容映射到 `#review`。
 
-## 关键结果与口径
+## 关键结果与口径（未改变）
 
-- 13,979,592 行，treatment 85% / control 15%，70/15/15 随机切分；12 个特征最大 |SMD| 0.0488。
+- 13,979,592 行，treatment 85% / control 15%，70/15/15 随机切分（种子 42）；12 个特征最大 |SMD| 0.0488。
 - 测试集 ATE：visit +1.041pp（95% CI [0.967, 1.115]pp，相对 +27.2%）；conversion +0.108pp（95% CI [0.091, 0.126]pp，相对 +55.1%）。
 - visit 验证集 top 5–30% 平均 uplift 选 **X-learner**（5.61pp；响应 4.40pp / T 5.34pp）；conversion 选响应模型。
-- 测试集 visit：top-5% X-learner 9.10pp（随机 1.04pp，8.7×）、top-10% 6.21pp、top-20% 3.91pp；top-K 是观测点估计，没有模型差值 CI。
-- 整体 AUUC/10 万：响应 737.9 > T 718.2 > X 701.1（随机 520.6）；与 top-10% 政策值（X 6.21pp vs 响应 5.01pp）冲突，已明确按容量口径选模型。
-- conversion 是稀疏次要结果，正例少、相对不确定性更大；主结论以 visit 为准。
-- per100k 是处理等价的政策结果尺度，不含成本/价值，也不表示实际曝光效果；预算页成本 0.5、访问价值 20、转化价值 800 都是示意默认值。
+- 测试集 visit：top-5% X-learner 9.10pp（随机 1.04pp，8.7×）、top-10% 6.21pp、top-20% 3.91pp；top-K 是点估计，没有模型差值 CI。
+- 整体 AUUC：验证集/10 万为响应 725.6 > T 724.6 > X 713.6（随机 520.7）；测试集/10 万为响应 737.9 > T 718.2 > X 701.1；与 top-10% 的策略读数（X 6.21pp vs 响应 5.01pp）冲突。默认按 ADR 0001 的 top-K 验证口径；AUUC 视角只作审阅，并强制在冲突说明与 memo 中披露。
+- per100k 是处理等价的“每 10 万触达增量”，不含成本/价值；默认预算参数（visit：成本 0.5、价值 20；conversion：成本 0.5、价值 800）仅示意。
+- 表单术语已统一：政策 → 策略；policy result → 策略结果；net policy value → 情景净价值。`GLOSSARY.md` 与 ADR 0003 同步。
+
+## 数据与文件
+
+- `docs/data/{meta,experiment,visit,conversion}.json` 由 `incrementlab/report.py` 从已提交的 `data/processed/` 结果重建；页面只读这些文件。
+- 新增 `incrementlab/design.py`：二比例样本量/功效与 holdout 池规模函数（与前端公式一致，α=0.05/0.10、power=80%/90%）。
+- `incrementlab/report.py` 负责中文报告、README 与 `docs/data/*.json`；修改文案或 README 需改 `report.py` 后跑 `python -m incrementlab report`，不重训模型。
+- 测试：`tests/test_incrementlab.py` 8 项（原有 6 + 验证设计 2）。
 
 ## 常用命令
 
 ```powershell
 cd D:\codex\incrementlab
-py -3 -m incrementlab download
-py -3 -m incrementlab build
-py -3 -m incrementlab models
-py -3 -m incrementlab report
+py -3 -m incrementlab report   # 从已提交结果重建 docs/data、报告与 README
 py -3 -m unittest discover -s tests -v
+# 全流程（需要原始数据）：python -m incrementlab all
+# 本地预览：在 docs 目录运行 py -3 -m http.server 8822 --bind 127.0.0.1
 ```
 
-## 已知坑
+## 关键约束与已知坑
 
-- `report.py` 读取已提交的实验/模型 JSON；改文案或 README 后跑 `report`，不需要重训模型。
-- 页面只加载 `assets/lab.css` / `assets/lab.js`；旧 `app.js`、`style.css`、`brief.css`、`workbench.css/js`、`search-index.json`、`incrementlab/search_index.py`、`DECISION_BRIEF.md` 已删除。
-- 预算模拟需要 `budget` / `budget_response` 两个 49 点表；插值只对少量字段做线性插值。
-- 不要把 `per100k` 再乘 treated_share；它是处理等价的政策结果尺度。
-- treatment 是随机分配，exposure 只是实际曝光记录，不能混写。
-- 页面通过 `fetch` 读取 JSON，本地需 HTTP 服务器（如 `py -3 -m http.server 8822 --bind 127.0.0.1` 在 `docs` 目录）。
+- `report.py` 会重写 `README.md`、`reports/analysis_report.md` 和 `docs/data/*.json`；不要只手改这些生成物。
+- 默认模型选择规则（ADR 0001）不变；不要因为切换 AUUC 视角就改变默认选中或把两者差值说成显著。
+- top-K 策略结果没有模型差值 CI；conversion 是稀疏次要结果（0.2%–0.3%），绝对 CI 窄不等于相对不确定性小。
+- 十分位与特征区间是探索性证据；f0–f11 匿名，不是年龄/消费力等画像，也不能当作可部署人群。
+- 预算的金额只是成本/价值假设下的情景净价值，不是 Criteo 商业参数或真实利润。
+- 页面不加载代码中的实验数据以外的源；原 `data/processed` 与 `docs/data` 数字保持不变。旧 `search-index.json` / 全局命令面板 / 跨项目入口已删除，不重新引入。
+- 前端 z 值表（α 0.05/0.10、power 80%/90%）与 `design.py` 的 NormalDist 值一致；改算法要两边同步并更新测试。

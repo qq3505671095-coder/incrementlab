@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
+from incrementlab.design import holdout_pool_size, two_proportion_sample_size
 from incrementlab.uplift import _qini, _topk_uplift
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -29,6 +30,30 @@ class MetricHelperTests(unittest.TestCase):
         self.assertAlmostEqual(q["inc"][1], 1.0)
 
 
+class ValidationDesignTests(unittest.TestCase):
+    def test_two_proportion_sample_size_invariants(self):
+        base = two_proportion_sample_size(0.038227, 0.010413, alpha=0.05, power=0.80, treatment_share=0.50)
+        self.assertGreater(base["total_n"], 0)
+        self.assertEqual(base["treatment_n"] + base["control_n"], base["total_n"] + (0 if base["total_n"] % 2 == 0 else 1))
+        higher_power = two_proportion_sample_size(0.038227, 0.010413, alpha=0.05, power=0.90, treatment_share=0.50)
+        self.assertGreater(higher_power["total_n"], base["total_n"])
+        smaller_mde = two_proportion_sample_size(0.038227, 0.0052, alpha=0.05, power=0.80, treatment_share=0.50)
+        self.assertGreater(smaller_mde["total_n"], base["total_n"] * 3)
+        looser_alpha = two_proportion_sample_size(0.038227, 0.010413, alpha=0.10, power=0.80, treatment_share=0.50)
+        self.assertLess(looser_alpha["total_n"], base["total_n"])
+        with self.assertRaises(ValueError):
+            two_proportion_sample_size(0, 0.01)
+        with self.assertRaises(ValueError):
+            two_proportion_sample_size(0.1, -0.01)
+
+    def test_holdout_pool_size(self):
+        pool = holdout_pool_size(1000, 0.10)
+        self.assertEqual(pool["pool_n"], 10000)
+        self.assertEqual(holdout_pool_size(1000, 0.20)["pool_n"], 5000)
+        with self.assertRaises(ValueError):
+            holdout_pool_size(0, 0.1)
+
+
 @unittest.skipUnless((PROCESSED / "uplift_conversion.json").exists(), "model outputs not built")
 class IncrementLabDataTests(unittest.TestCase):
     @classmethod
@@ -51,11 +76,13 @@ class IncrementLabDataTests(unittest.TestCase):
         self.assertEqual(self.visit["n"]["train"] + self.visit["n"]["valid"] + self.visit["n"]["test"], 13979592)
         html = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
         js = (ROOT / "docs" / "assets" / "lab.js").read_text(encoding="utf-8")
-        for text in ["增量实验台", "实验台", "模型对比", "人群策略", "预算模拟", "方法", "statusStrip", "assets/lab.css"]:
+        for text in ["增量实验台", "评审台", "实验体检", "预算压力", "方法与数据", "strategyList", "reviewQini", "validationPanel", "assets/lab.css"]:
             self.assertIn(text, html)
         self.assertIn("assets/lab.js", html)
-        for text in ["renderLab", "renderModels", "renderAudience", "renderBudget", "qiniSVG", "simulateBudget"]:
+        for text in ["renderReview", "renderStrategyList", "renderEvidence", "renderHealth", "renderBudget", "renderValidationPanel", "qiniSVG", "memoMarkdown", "computeValidation"]:
             self.assertIn(text, js)
+        self.assertNotIn("政策", html)
+        self.assertNotIn("政策", js)
         self.assertNotIn("search-index.json", js)
         self.assertNotIn("decision-shell", html)
         self.assertNotIn("workbench.css", html)
@@ -64,6 +91,7 @@ class IncrementLabDataTests(unittest.TestCase):
         self.assertNotIn("DECISION_BRIEF.md", html)
         self.assertNotIn("portfolio.github.io", html)
         self.assertTrue((ROOT / "docs" / "adr" / "0002-experiment-bench-and-budget-scenario.md").exists())
+        self.assertTrue((ROOT / "docs" / "adr" / "0003-candidate-strategy-review-workbench.md").exists())
 
     def test_visit_models(self):
         v = self.visit
@@ -104,6 +132,9 @@ class IncrementLabDataTests(unittest.TestCase):
         self.assertIn("处理等价", meta["method"]["topk"])
         self.assertIn("相对事件率", meta["method"]["conversion"])
         self.assertNotIn("区间更宽", meta["method"]["conversion"])
+        self.assertIn("策略结果", meta["method"]["policyResult"])
+        self.assertIn("情景净价值", meta["method"]["netPolicyValue"])
+        self.assertIn("策略", meta["method"]["selection"] + meta["method"]["policyResult"])
 
 
 if __name__ == "__main__":

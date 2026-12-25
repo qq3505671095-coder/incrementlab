@@ -1,4 +1,4 @@
-# IncrementLab：随机实验下的 top-K 政策评估
+# IncrementLab：随机实验下的 top-K 策略评估
 
 生成日期：2026-12-25 · 在线项目：https://qq3505671095-coder.github.io/incrementlab/
 
@@ -62,7 +62,7 @@
 | f6 ≤ -7.82（Q1） | 415,890 | 10.90% | 7.16% | 3.74pp | [3.51pp, 3.98pp] |
 | f9 ≤ 70.35（Q2） | 430,297 | 20.68% | 17.05% | 3.63pp | [3.31pp, 3.95pp] |
 
-- **Policy result 与 net policy value 分开**：policy result 是容量 K 下选中子集的结果增量（top-K uplift / per100k），不含成本价值；net policy value 才在示意假设下计算：K×N×uplift×v − K×N×c。默认参数不是 Criteo 的真实商业参数，也不是收益预测。
+- **策略结果与情景净价值分开**：策略结果（policy result）是容量 K 下选中子集的结果增量（top-K uplift / per100k），不含成本价值；情景净价值（net policy value）才在示意假设下计算：K×N×uplift×v − K×N×c。默认参数不是 Criteo 的真实商业参数，也不是收益预测。
 
   示例：top-20%（419,442 人）按 X-learner 观测 uplift 3.91pp 计算，预计增量访问 16,407 次；按每次触达成本 0.5 元、每次访问价值 20.0 元，示意情景净价值约 118,425 元。
 
@@ -71,7 +71,7 @@
 ## 5. 方法、产品与复现
 
 - **模型**：响应模型（只看实验组结果）、T-learner（实验组/对照组各一个 LightGBM 分类器，差值即 uplift）、X-learner（先用两个结果模型构造插补效应，再用两个 LightGBM 回归器估计）；验证集同时报告 AUUC 与 top-K 运营值。
-- **产品**：五个工作台入口——实验台（实验体检 + 容量控制 + Qini + top-K）、模型对比、人群策略（十分位 + 特征区间）、预算模拟（可调 K/成本/结果价值，访问与转化切换）、方法。
+- **产品**：候选策略主从评审台——左侧列三个候选策略及其验证均值/测试 top-K 读数，右侧是所选策略的 Qini、top-K 详细表与十分位/特征区间；顶部常驻结果口径、触达容量与口径视角（默认 top-K 验证口径，可切整体 AUUC 视角）；另有实验体检、预算压力、方法与数据三个视图，以及下一轮样本量/功效计算与 Markdown 评审 memo 导出。
 - **工程**：`download → build → models → report → test`；大文件（311MB gzip、Parquet）不入库，固定 revision 与 SHA256；`python -m incrementlab all` 可复现。
 
 ## 6. 局限

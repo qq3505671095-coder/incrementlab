@@ -7,11 +7,12 @@
 
 ## 工具做什么
 
-- **实验台**：随机实验体检（样本量、85/15 分配、12 特征最大 |SMD|）+ 结果/容量/候选策略控制；Qini 曲线、当前容量读数与 top-K 表同步更新。
-- **模型对比**：visit / conversion 切换；响应模型、T-learner、X-learner 的 AUUC、验证均值、测试 top-K 并排比较。
-- **人群策略**：十分位柱状图与 CI、十分位明细、匿名特征区间候选；不是可部署人群包。
-- **预算模拟**：可调触达比例、单次触达成本、单次结果价值；分开显示 policy result 与情景净价值。
-- **方法**：ATE/CATE、treatment 分配 vs exposure、Qini/AUUC、top-K、净价值假设与数据边界。
+- **评审台**：顶部常驻结果口径（visit / conversion）、触达容量（5%–50%）与口径视角（默认 top-K 验证口径，可切整体 AUUC 视角）；左侧列响应模型 / T-learner / X-learner 三个候选策略及关键读数，右侧展示所选策略在容量内的证据（Qini、top-K 表、十分位与匿名特征区间）。
+- **实验体检**：随机实验体检（样本量、85/15 分配、12 特征最大 |SMD|）、visit 与 conversion 的 ATE 及 95% CI。
+- **预算压力**：可调触达比例、单次触达成本、单次结果价值；分开显示策略结果与情景净价值。
+- **下一轮验证设计**：给定基线率、最小可检测提升、α、功效与处理占比，估算所需总样本与两组规模；仅作设计参考。
+- **导出**：按当前状态生成 Markdown 评审 memo（口径/容量/所选策略/视角/关键读数/冲突/预算假设/局限），并提供打印/PDF 样式。
+- **方法与数据**：ATE/CATE、处理分配 vs 实际曝光、Qini/AUUC、top-K、情景净价值假设、术语与数据边界。
 
 ## 要回答的问题
 
@@ -23,7 +24,7 @@
 
 - **模型选择**：按验证集 top 5–30% 平均访问 uplift 的点估计选出 **X-learner**（5.61pp，响应模型 4.40pp，T-learner 5.34pp）；这是候选模型选择，不是模型差值已经显著。
 
-- **Top-K 政策结果**：测试集上 top-5% 观测 uplift 点估计 **9.10pp**（随机 1.04pp，约 8.7×）；top-10% 6.21pp；top-20% 3.91pp。项目没有 top-K 或模型差值 CI，需独立实验复测。
+- **Top-K 策略结果**：测试集上 top-5% 观测 uplift 点估计 **9.10pp**（随机 1.04pp，约 8.7×）；top-10% 6.21pp；top-20% 3.91pp。项目没有 top-K 或模型差值 CI，需独立实验复测。
 
 - **口径冲突**：整体 AUUC（每 10 万样本）响应模型 737.9 高于 X-learner 701.1；但 top-10% 访问 uplift 点估计中 X-learner 为 6.21pp、响应模型为 5.01pp。这是候选策略点估计差，不能称为显著确认。
 
@@ -35,13 +36,14 @@
 
 ## 文档与决策
 
-- [GLOSSARY.md](GLOSSARY.md)：处理分配、Uplift、top-K、Qini/AUUC 与 policy result 的术语。
-- [docs/adr/0001-select-by-top-k-policy-value.md](docs/adr/0001-select-by-top-k-policy-value.md)：按 top-K 政策值而不是整体 AUUC 选模型。
+- [GLOSSARY.md](GLOSSARY.md)：处理分配、Uplift、候选策略、top-K、Qini/AUUC 与策略结果的术语。
+- [docs/adr/0001-select-by-top-k-policy-value.md](docs/adr/0001-select-by-top-k-policy-value.md)：按 top-K 策略值而不是整体 AUUC 选模型。
 - [docs/adr/0002-experiment-bench-and-budget-scenario.md](docs/adr/0002-experiment-bench-and-budget-scenario.md)：实验台把观测结果、成本价值假设分开。
+- [docs/adr/0003-candidate-strategy-review-workbench.md](docs/adr/0003-candidate-strategy-review-workbench.md)：候选策略主从评审台、口径视角与验证设计。
 
 ## 这是什么 / 不是什么
 
-- **是**：一个固定数据版本、可复现的因果建模与有限容量政策评估项目，展示实验体检、ATE/CATE、Qini/AUUC、top-K；ATE 与十分位提供区间，top-K 为点估计。
+- **是**：一个固定数据版本、可复现的因果建模与有限容量策略评估项目，展示实验体检、ATE/CATE、Qini/AUUC、top-K；ATE 与十分位提供区间，top-K 为点估计。
 - **不是**：企业投放系统、可部署人群包、真实成本收益测算或独立线上验证。没有企业采用记录，也不承诺利润。
 - **为什么主结论只看 top-K**：整体 AUUC 对全量排序积分，而运营容量通常只使用头部区间；两者冲突本身就是项目最重要的模型选择判断，见 [ADR 0001](docs/adr/0001-select-by-top-k-policy-value.md)。
 
@@ -51,7 +53,7 @@
 - 可以逐项检查 ATE 区间、SMD、十分位区间与外部效度，再提出下一轮验证问题。
 - 不能把匿名 `f0–f11` 特征区间直接翻译成年龄、消费力等人群标签，也不能把示意成本算出的金额当作商业收益。
 - 按 `treatment` 估计的是进入处理分配的效应；`exposure` 记录实际曝光，两者不应混写。
-- **Policy result ≠ net policy value**：policy result 是容量下的结果增量；net policy value 才再乘结果价值并减去触达成本，只在示意假设下成立。
+- **策略结果 ≠ 情景净价值**：策略结果是容量下的结果增量；情景净价值才再乘结果价值并减去触达成本，只在示意假设下成立。
 - top-K uplift 是测试集点估计；没有计算 top-K 或模型差值 CI（十分位有 CI），不能称 6.21pp 对 5.01pp 已显著；需独立流量或线上实验复核。
 
 ## 快速开始

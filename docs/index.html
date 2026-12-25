@@ -4,16 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>IncrementLab · 增量实验台</title>
-  <meta name="description" content="IncrementLab：用 Criteo 随机实验比较有限触达容量下的响应模型与 Uplift 模型，并模拟触达成本与结果价值。">
+  <meta name="description" content="IncrementLab 是有限触达容量下的策略评审台：检查随机实验，比较候选策略的 Uplift 证据，做预算压力测试与下一轮验证设计。">
   <meta property="og:title" content="IncrementLab · 增量实验台">
-  <meta property="og:description" content="先确认随机实验，再比较候选策略、人群十分位与预算情景。">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%234c3a86'/%3E%3Cpath d='M12 45 C22 42 29 30 37 20 S49 15 53 12' stroke='%23f0c36b' stroke-width='5' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='37' cy='20' r='4' fill='%23f7f2e8'/%3E%3C/svg%3E">
+  <meta property="og:description" content="候选策略主从评审台：默认按 top-K 验证口径选择，整体 AUUC 作为可审阅视角，并导出评审 memo。">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#1e1931">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231e1931'/%3E%3Cpath d='M10 45 C20 42 28 30 37 19 S50 14 54 11' stroke='%23d8a542' stroke-width='5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="assets/lab.css">
 </head>
-<body data-view="lab">
+<body data-view="review">
   <header class="il-header">
     <div class="header-inner">
-      <a class="brand" href="#lab" data-view-link="lab" aria-label="IncrementLab 增量实验台">
+      <a class="brand" href="#review" data-view-link="review" aria-label="IncrementLab 增量实验台">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 36 36"><rect width="36" height="36" rx="7"/><path d="M6 25C12 24 17 16 22 10S30 7 31 6"/><circle cx="22" cy="10" r="2.7"/></svg>
         </span>
@@ -21,6 +23,7 @@
       </a>
       <span class="dataset-chip">Criteo Uplift v2.1 · 13,979,592 实验单元</span>
       <div class="header-right">
+        <a class="header-link" href="#method" data-view-link="method">方法与数据</a>
         <a class="header-link" href="https://github.com/qq3505671095-coder/incrementlab" target="_blank" rel="noopener">源代码 ↗</a>
       </div>
     </div>
@@ -28,141 +31,151 @@
 
   <nav class="il-nav" aria-label="主导航">
     <div class="nav-inner">
-      <button type="button" class="nav-tab active" data-view="lab">实验台</button>
-      <button type="button" class="nav-tab" data-view="models">模型对比</button>
-      <button type="button" class="nav-tab" data-view="audience">人群策略</button>
-      <button type="button" class="nav-tab" data-view="budget">预算模拟</button>
-      <button type="button" class="nav-tab" data-view="method">方法</button>
-      <span class="nav-status">13.98M 单元 · 主结果 visit · 70/15/15 切分</span>
+      <button type="button" class="nav-tab active" data-view="review">评审台</button>
+      <button type="button" class="nav-tab" data-view="health">实验体检</button>
+      <button type="button" class="nav-tab" data-view="budget">预算压力</button>
+      <button type="button" class="nav-tab" data-view="method">方法与数据</button>
+      <span class="nav-status" id="navStatus">13.98M 单元 · 主结果 visit · 70/15/15 切分</span>
     </div>
   </nav>
 
   <main>
-    <section class="view active" id="view-lab" data-view-panel="lab">
-      <div class="lab-wrap">
-        <div class="page-heading">
-          <div><h1>增量实验台</h1><p>给定触达容量，先看随机实验是否站得住，再比较候选策略的观测增量和每 10 万目标增量。增量不是响应概率。</p></div>
-          <span class="heading-note">观测结果 · 非线上投放系统</span>
-        </div>
-        <div class="status-strip" id="statusStrip"></div>
-        <div class="bench-grid">
-          <aside class="control-console panel">
-            <div class="console-head"><h2>实验控制</h2><span>改控制，读数立刻更新</span></div>
-            <div class="control-block">
-              <div class="control-label">结果口径</div>
-              <div class="toggle-group" id="labOutcomeToggle" role="group" aria-label="结果口径">
-                <button type="button" data-outcome="visit">visit · 访问</button>
-                <button type="button" data-outcome="conversion">conversion · 转化</button>
-              </div>
-            </div>
-            <div class="control-block">
-              <div class="control-label">触达容量 <output id="labKValue">top-10%</output></div>
-              <div class="segmented capacity-buttons" id="labCapacityButtons" role="group" aria-label="触达容量">
-                <button type="button" data-k="0.05">5%</button>
-                <button type="button" data-k="0.1">10%</button>
-                <button type="button" data-k="0.15">15%</button>
-                <button type="button" data-k="0.2">20%</button>
-                <button type="button" data-k="0.3">30%</button>
-                <button type="button" data-k="0.5">50%</button>
-              </div>
-            </div>
-            <div class="control-block">
-              <label class="control-label" for="labModel">候选策略</label>
-              <select id="labModel"></select>
-            </div>
-            <div class="console-note">模型选择看验证集 top 5–30% 平均 uplift；测试集只报告一次。容量内的观测 uplift 是点估计，没有模型差值 CI。</div>
-          </aside>
-          <section class="bench-output">
-            <div class="readout-grid" id="labReadout"></div>
-            <section class="panel">
-              <div class="panel-head"><h2>累计增量曲线</h2><span>Qini · 当前容量标记在图上</span></div>
-              <div class="chart-scroll" id="labQini"></div>
-              <div class="chart-legend" id="labQiniLegend"></div>
-            </section>
-            <section class="panel">
-              <div class="panel-head"><h2>当前容量的模型比较</h2><span>同一批测试单元 · 观测 uplift</span></div>
-              <div class="table-scroll" id="labPolicyTable"></div>
-            </section>
-          </section>
-        </div>
-        <section class="panel balance-panel">
-          <div class="panel-head"><h2>随机实验体检</h2><span>12 个匿名特征的标准化均值差</span></div>
-          <div class="balance-body" id="balancePanel"></div>
-        </section>
-      </div>
-    </section>
-
-    <section class="view" id="view-models" data-view-panel="models" hidden>
-      <div class="lab-wrap">
-        <div class="page-heading">
-          <div><h1>模型对比</h1><p>响应模型、T-learner、X-learner 同台比较；整体 AUUC 与有限容量 top-K 经常不是同一个赢家。</p></div>
-          <div class="inline-toggle" id="modelOutcomeToggle">
-            <button type="button" data-outcome="visit">visit</button>
-            <button type="button" data-outcome="conversion">conversion</button>
+    <section class="view active" id="view-review" data-view-panel="review">
+      <div class="review-wrap">
+        <div class="review-head">
+          <div>
+            <h1>策略评审台</h1>
+            <p>给定结果口径与触达容量，比较候选策略的验证选择与测试证据；导出当前评审 memo 或进入下一轮验证设计。</p>
+          </div>
+          <div class="review-actions">
+            <span class="status-chip">观测结果 · 非投放系统</span>
+            <button type="button" class="ghost-btn" id="printMemoBtn">打印 / PDF</button>
+            <button type="button" class="primary-btn" id="exportMemoBtn">导出评审 memo .md</button>
           </div>
         </div>
-        <div class="model-callout" id="modelCallout"></div>
-        <div class="model-grid">
-          <section class="panel model-chart-panel"><div class="panel-head"><h2>Qini 曲线</h2><span>累计每 10 万目标增量</span></div><div class="chart-scroll" id="modelQini"></div><div class="chart-legend" id="modelQiniLegend"></div></section>
-          <section class="panel"><div class="panel-head"><h2>验证集怎么选</h2><span>选择口径</span></div><div class="table-scroll" id="modelSelectTable"></div><p class="panel-note" id="modelSelectNote"></p></section>
+
+        <div class="control-bar" aria-label="评审控制">
+          <div class="control-group">
+            <span class="control-label">结果口径</span>
+            <div class="toggle-group" id="reviewOutcomeToggle" role="group" aria-label="结果口径">
+              <button type="button" data-outcome="visit">visit · 访问</button>
+              <button type="button" data-outcome="conversion">conversion · 转化</button>
+            </div>
+          </div>
+          <div class="control-group">
+            <span class="control-label">触达容量 <b id="reviewKValue">top-10%</b></span>
+            <div class="segmented" id="reviewCapacityButtons" role="group" aria-label="触达容量"></div>
+          </div>
+          <div class="control-group">
+            <span class="control-label">选择口径视角</span>
+            <div class="toggle-group lens-toggle" id="lensToggle" role="group" aria-label="选择口径视角">
+              <button type="button" data-lens="topk">默认：top-K 验证</button>
+              <button type="button" data-lens="auuc">整体 AUUC</button>
+            </div>
+          </div>
         </div>
-        <section class="panel"><div class="panel-head"><h2>Top-K 观测增量</h2><span>测试集 · 处理等价每 10 万目标</span></div><div class="table-scroll" id="modelPolicyTable"></div></section>
+
+        <div class="review-grid">
+          <aside class="strategy-rail" aria-label="候选策略列表">
+            <div class="rail-head"><span>候选策略</span><span id="strategyRailNote">验证集选模</span></div>
+            <div id="strategyList"></div>
+            <p class="rail-note" id="strategyNote"></p>
+          </aside>
+          <section class="evidence-pane">
+            <div class="evidence-head" id="evidenceHead"></div>
+            <div class="evidence-readouts" id="evidenceReadouts"></div>
+            <div class="callout" id="conflictNote"></div>
+            <div class="evidence-grid">
+              <section class="panel">
+                <div class="panel-head"><h2>累计增量曲线</h2><span id="qiniNote">Qini / AUUC 视角</span></div>
+                <div class="chart-scroll" id="reviewQini"></div>
+                <div class="chart-legend" id="reviewQiniLegend"></div>
+              </section>
+              <section class="panel">
+                <div class="panel-head"><h2>当前容量的策略表</h2><span>测试集 · 观测增量</span></div>
+                <div class="table-scroll" id="reviewPolicyTable"></div>
+              </section>
+            </div>
+            <section class="panel validation-panel" id="validationPanel"></section>
+            <details class="panel audience-details" id="audiencePanel">
+              <summary>十分位与匿名特征区间（探索性证据）</summary>
+              <div id="audienceContent"></div>
+            </details>
+          </section>
+        </div>
+        <section class="print-memo" id="printMemo" aria-hidden="true"></section>
       </div>
     </section>
 
-    <section class="view" id="view-audience" data-view-panel="audience" hidden>
-      <div class="lab-wrap">
-        <div class="page-heading">
-          <div><h1>人群策略</h1><p>十分位看模型有没有区分度；匿名特征区间只是下一轮实验假设，不是可部署人群包。</p></div>
-          <div class="inline-toggle" id="audienceOutcomeToggle"><button type="button" data-outcome="visit">visit</button><button type="button" data-outcome="conversion">conversion</button></div>
+    <section class="view" id="view-health" data-view-panel="health" hidden>
+      <div class="page-wrap">
+        <div class="page-head">
+          <h1>实验体检</h1>
+          <p>先确认随机分组和结果口径，再读候选策略的排序证据。</p>
         </div>
-        <div class="audience-grid">
-          <section class="panel"><div class="panel-head"><h2>Uplift 十分位</h2><span>D1 = 预测增量最高 · 误差线 = 95% CI</span></div><div class="chart-scroll" id="decileChart"></div><p class="panel-note" id="decileNote"></p></section>
-          <section class="panel"><div class="panel-head"><h2>十分位明细</h2><span>实验组/对照组分别排序后合成</span></div><div class="table-scroll" id="decileTable"></div></section>
+        <div class="health-ate" id="healthAte"></div>
+        <div class="health-grid">
+          <section class="panel">
+            <div class="panel-head"><h2>12 个匿名特征平衡</h2><span id="balanceSummary"></span></div>
+            <div class="chart-scroll" id="balanceChart"></div>
+            <p class="note" id="balanceNote"></p>
+          </section>
+          <div class="health-side">
+            <section class="panel" id="healthSplit"></section>
+            <section class="panel" id="healthDefs"></section>
+          </div>
         </div>
-        <section class="panel"><div class="panel-head"><h2>特征区间候选</h2><span>测试集探索 · 匿名 f0–f11</span></div><div class="table-scroll" id="segmentTable"></div><p class="panel-note" id="segmentNote"></p></section>
-        <section class="conversion-strip" id="conversionStrip"></section>
       </div>
     </section>
 
     <section class="view" id="view-budget" data-view-panel="budget" hidden>
-      <div class="lab-wrap">
-        <div class="page-heading">
-          <div><h1>预算模拟</h1><p>改变可触达比例、单次触达成本和单次结果价值，比较候选策略与随机投放的情景净价值。成本与价值是示意假设。</p></div>
-          <div class="inline-toggle" id="budgetOutcomeToggle"><button type="button" data-outcome="visit">visit</button><button type="button" data-outcome="conversion">conversion</button></div>
+      <div class="page-wrap">
+        <div class="page-head">
+          <h1>预算压力测试</h1>
+          <p>在明确标注的成本与结果价值假设下，比较候选策略与随机投放的情景净价值。参数是示意，不是 Criteo 商业数据。</p>
         </div>
-        <div class="budget-grid">
-          <aside class="panel control-console budget-controls">
-            <div class="console-head"><h2>情景假设</h2><span>可调，不是 Criteo 商业参数</span></div>
+        <div class="budget-layout">
+          <aside class="panel budget-controls">
+            <div class="panel-head"><h2>情景假设</h2><span>可调 · 示意</span></div>
+            <div class="control-block">
+              <span class="control-label">结果口径</span>
+              <div class="toggle-group" id="budgetOutcomeToggle"><button type="button" data-outcome="visit">visit · 访问</button><button type="button" data-outcome="conversion">conversion · 转化</button></div>
+            </div>
             <div class="control-block">
               <label class="control-label" for="budgetK">可触达比例 <output id="budgetKValue">10%</output></label>
               <input type="range" id="budgetK" min="2" max="50" step="1" value="10">
             </div>
             <div class="control-block two-inputs">
               <label>单次触达成本（元）<input type="number" id="budgetCost" min="0" step="0.1" value="0.5"></label>
-              <label>单次访问/转化价值（元）<input type="number" id="budgetValue" min="0" step="1" value="20"></label>
+              <label><span id="budgetValueLabelText">单次结果价值（元）</span><input type="number" id="budgetValue" min="0" step="1" value="20"></label>
             </div>
-            <div class="console-note" id="budgetModelNote"></div>
             <button type="button" class="ghost-btn" id="budgetReset">恢复默认示意参数</button>
+            <p class="rail-note" id="budgetModelNote"></p>
           </aside>
           <section class="budget-output">
-            <div class="budget-readout" id="budgetReadout"></div>
-            <section class="panel"><div class="panel-head"><h2>情景净价值 vs 可触达比例</h2><span>当前假设 · 元</span></div><div class="chart-scroll" id="budgetChart"></div><div class="chart-legend" id="budgetLegend"></div></section>
-            <div class="compare-boxes" id="budgetCompare"></div>
+            <div class="evidence-readouts" id="budgetReadouts"></div>
+            <section class="panel">
+              <div class="panel-head"><h2>情景净价值 vs 可触达比例</h2><span>当前假设 · 元</span></div>
+              <div class="chart-scroll" id="budgetChart"></div>
+              <div class="chart-legend" id="budgetLegend"></div>
+            </section>
+            <p class="note" id="budgetNote"></p>
           </section>
         </div>
-        <p class="page-note" id="budgetNote"></p>
       </div>
     </section>
 
     <section class="view" id="view-method" data-view-panel="method" hidden>
-      <div class="lab-wrap" id="methodContent"></div>
+      <div class="page-wrap" id="methodContent"></div>
     </section>
   </main>
 
   <footer class="il-footer">
     <div>IncrementLab · 数据：<a href="https://huggingface.co/datasets/criteo/criteo-uplift" target="_blank" rel="noopener">Criteo Uplift v2.1</a>（CC BY-NC-SA 4.0）· 非商业研究展示</div>
-    <a href="https://github.com/qq3505671095-coder/incrementlab/blob/main/README.md" target="_blank" rel="noopener">复现说明 ↗</a>
+    <div class="footer-links">
+      <a href="https://github.com/qq3505671095-coder/incrementlab/blob/main/GLOSSARY.md" target="_blank" rel="noopener">术语</a>
+      <a href="https://github.com/qq3505671095-coder/incrementlab/blob/main/README.md" target="_blank" rel="noopener">复现说明 ↗</a>
+    </div>
   </footer>
   <div id="tooltip" class="tooltip" role="tooltip" aria-hidden="true"></div>
   <script src="assets/lab.js"></script>
