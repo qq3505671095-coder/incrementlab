@@ -6,7 +6,7 @@
 
   const MODELS = ["response", "t_learner", "x_learner"];
   const MC = { response: "响应模型", t_learner: "T-learner", x_learner: "X-learner", random: "随机投放" };
-  const COLORS = { response: "#4b3a86", t_learner: "#2d7c82", x_learner: "#b57d20", random: "#9a94a8" };
+  const COLORS = { response: "#2d4868", t_learner: "#0d8a78", x_learner: "#bd8127", random: "#7f8c99" };
   const KS = [0.05, 0.10, 0.15, 0.20, 0.30, 0.50];
   const OUTCOME_CN = { visit: "访问", conversion: "转化" };
   const Z_ALPHA = { "0.05": 1.959963984540054, "0.10": 1.6448536269514722 };
@@ -190,7 +190,7 @@
     if (markerK !== null) {
       const xx = x(markerK);
       svg += `<line x1="${xx.toFixed(1)}" x2="${xx.toFixed(1)}" y1="${T}" y2="${H - B}" stroke="rgba(30,25,49,.45)" stroke-dasharray="3 4"/>`;
-      svg += `<text x="${(xx + 5).toFixed(1)}" y="${T + 12}" font-size="10.5" fill="#1e1931">top-${Math.round(markerK * 100)}%</text>`;
+      svg += `<text x="${(xx + 5).toFixed(1)}" y="${T + 12}" font-size="10.5" fill="#16212c">top-${Math.round(markerK * 100)}%</text>`;
     }
     svg += `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" class="axis-line"/><line x1="${L}" x2="${L}" y1="${T}" y2="${H - B}" class="axis-line"/>`;
     svg += `<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" class="axis-title">按预测得分从高到低累计的人群占比</text>`;
@@ -222,22 +222,22 @@
       svg += `<text x="${L - 7}" y="${(y(value) + 3).toFixed(1)}" text-anchor="end" class="axis-text">${fmtNum(value * 100, 2)}pp</text>`;
     }
     const ate = Number(res.test_ate || 0);
-    svg += `<line x1="${L}" x2="${W - R}" y1="${y(ate).toFixed(1)}" y2="${y(ate).toFixed(1)}" stroke="#4b3a86" stroke-width="1.5" stroke-dasharray="5 5"/>`;
-    svg += `<text x="${W - R}" y="${(y(ate) - 6).toFixed(1)}" text-anchor="end" font-size="10.5" fill="#4b3a86">全量 ATE ${pp(ate)}</text>`;
+    svg += `<line x1="${L}" x2="${W - R}" y1="${y(ate).toFixed(1)}" y2="${y(ate).toFixed(1)}" stroke="#2d4868" stroke-width="1.5" stroke-dasharray="5 5"/>`;
+    svg += `<text x="${W - R}" y="${(y(ate) - 6).toFixed(1)}" text-anchor="end" font-size="10.5" fill="#2d4868">全量 ATE ${pp(ate)}</text>`;
     dec.forEach((row, index) => {
       const cx = L + index * bw + bw / 2;
       const barWidth = bw * 0.54;
       const tipHtml = `第 ${row.decile} 组（1 = 最高增量）<br>实验组 ${pct(row.treated_rate)} · 对照组 ${pct(row.control_rate)}<br>观测 uplift ${pp(row.uplift)} · 95% CI [${pp(row.ci_low)}, ${pp(row.ci_high)}]<br>${fmtInt(row.orders)} 人`;
-      svg += `<rect x="${(cx - barWidth / 2).toFixed(1)}" y="${y(row.uplift).toFixed(1)}" width="${barWidth.toFixed(1)}" height="${(H - B - y(row.uplift)).toFixed(1)}" fill="${index === 0 ? "#b57d20" : index === dec.length - 1 ? "#b8afd0" : "#6a57aa"}" data-tip="${esc(tipHtml)}"/>`;
+      svg += `<rect x="${(cx - barWidth / 2).toFixed(1)}" y="${y(row.uplift).toFixed(1)}" width="${barWidth.toFixed(1)}" height="${(H - B - y(row.uplift)).toFixed(1)}" fill="${index === 0 ? "#bd8127" : index === dec.length - 1 ? "#b9c6d4" : "#4c6b8e"}" data-tip="${esc(tipHtml)}"/>`;
       if (row.ci_low !== null && row.ci_low !== undefined) {
         const lowY = y(Math.max(0, row.ci_low));
         const highY = y(row.ci_high);
-        svg += `<line x1="${cx.toFixed(1)}" x2="${cx.toFixed(1)}" y1="${highY.toFixed(1)}" y2="${lowY.toFixed(1)}" stroke="#1e1931" stroke-width="1" opacity=".55"/>`;
-        svg += `<line x1="${(cx - 4).toFixed(1)}" x2="${(cx + 4).toFixed(1)}" y1="${highY.toFixed(1)}" y2="${highY.toFixed(1)}" stroke="#1e1931" stroke-width="1" opacity=".55"/>`;
-        svg += `<line x1="${(cx - 4).toFixed(1)}" x2="${(cx + 4).toFixed(1)}" y1="${lowY.toFixed(1)}" y2="${lowY.toFixed(1)}" stroke="#1e1931" stroke-width="1" opacity=".55"/>`;
+        svg += `<line x1="${cx.toFixed(1)}" x2="${cx.toFixed(1)}" y1="${highY.toFixed(1)}" y2="${lowY.toFixed(1)}" stroke="#16212c" stroke-width="1" opacity=".55"/>`;
+        svg += `<line x1="${(cx - 4).toFixed(1)}" x2="${(cx + 4).toFixed(1)}" y1="${highY.toFixed(1)}" y2="${highY.toFixed(1)}" stroke="#16212c" stroke-width="1" opacity=".55"/>`;
+        svg += `<line x1="${(cx - 4).toFixed(1)}" x2="${(cx + 4).toFixed(1)}" y1="${lowY.toFixed(1)}" y2="${lowY.toFixed(1)}" stroke="#16212c" stroke-width="1" opacity=".55"/>`;
       }
       svg += `<text x="${cx.toFixed(1)}" y="${H - B + 16}" text-anchor="middle" class="axis-text">D${row.decile}</text>`;
-      svg += `<text x="${cx.toFixed(1)}" y="${(y(row.uplift) - 6).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e1931">${fmtNum(row.uplift * 100, 2)}</text>`;
+      svg += `<text x="${cx.toFixed(1)}" y="${(y(row.uplift) - 6).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#16212c">${fmtNum(row.uplift * 100, 2)}</text>`;
     });
     svg += `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" class="axis-line"/></svg>`;
     return svg;
@@ -267,9 +267,9 @@
       const xv = x(row.smd);
       const left = Math.min(center, xv);
       const width = Math.abs(xv - center);
-      svg += `<text x="${L - 8}" y="${yy + 4}" text-anchor="end" font-size="10.5" fill="#3a3450">${esc(row.feature)}</text>`;
-      svg += `<rect x="${left.toFixed(1)}" y="${yy - 6}" width="${Math.max(1, width).toFixed(1)}" height="12" fill="${row.smd >= 0 ? "#4b3a86" : "#2d7c82"}" opacity="0.78"/>`;
-      svg += `<text x="${(row.smd >= 0 ? xv + 6 : xv - 6).toFixed(1)}" y="${yy + 4}" text-anchor="${row.smd >= 0 ? "start" : "end"}" font-size="10" fill="#6e687f">${fmtNum(row.smd, 4)}</text>`;
+      svg += `<text x="${L - 8}" y="${yy + 4}" text-anchor="end" font-size="10.5" fill="#2b3947">${esc(row.feature)}</text>`;
+      svg += `<rect x="${left.toFixed(1)}" y="${yy - 6}" width="${Math.max(1, width).toFixed(1)}" height="12" fill="${row.smd >= 0 ? "#2d4868" : "#0d8a78"}" opacity="0.78"/>`;
+      svg += `<text x="${(row.smd >= 0 ? xv + 6 : xv - 6).toFixed(1)}" y="${yy + 4}" text-anchor="${row.smd >= 0 ? "start" : "end"}" font-size="10" fill="#5d6c7b">${fmtNum(row.smd, 4)}</text>`;
     });
     svg += "</svg>";
     return svg;
@@ -309,20 +309,20 @@
     $("#evidenceHead").innerHTML = `
       <div>
         <h2>${MC[model]} ${badges.join("")}</h2>
-        <span class="subtle">${res.outcome}（${outcomeLabel(res.outcome)}） · top-${Math.round(state.k * 100)}% · ${lensLabel(state.lens)}</span>
+        <span class="subtle">${res.outcome}（${outcomeLabel(res.outcome)}），top-${Math.round(state.k * 100)}%，${lensLabel(state.lens)}</span>
       </div>
       ${state.userModel ? '<button type="button" class="ghost-btn" data-reset-model>恢复口径默认</button>' : ""}`;
     $("#evidenceReadouts").innerHTML = `
       <div class="readout-cell"><b>${fmtInt(row?.n_target)}</b><span>本次目标人数</span><small>测试集 ${fmtInt(res.n.test)} × ${Math.round(state.k * 100)}%</small></div>
-      <div class="readout-cell highlight"><b>${pp(row?.uplift)}</b><span>观测${outcomeLabel(res.outcome)}增量</span><small>随机投放 ${pp(randomRow?.uplift)}${multiple ? ` · ${fmtNum(multiple, 1)}×` : ""}</small></div>
-      <div class="readout-cell"><b>${fmtInt(row?.per100k)}</b><span>每 10 万触达增量（处理等价）</span><small>${res.outcome} · 不含成本/价值</small></div>
+      <div class="readout-cell highlight"><b>${pp(row?.uplift)}</b><span>观测${outcomeLabel(res.outcome)}增量</span><small>随机投放 ${pp(randomRow?.uplift)}${multiple ? `，${fmtNum(multiple, 1)}×` : ""}</small></div>
+      <div class="readout-cell"><b>${fmtInt(row?.per100k)}</b><span>每 10 万触达增量（处理等价）</span><small>${res.outcome}，不含成本或价值</small></div>
       <div class="readout-cell"><b>${MC[model]}</b><span>当前候选策略</span><small>验证 top 5–30% 均值 ${pp(valid)}</small></div>`;
     const note = $("#conflictNote");
     note.className = lensWinner(res, "topk") === lensWinner(res, "auuc") ? "callout alt" : "callout";
     note.innerHTML = `<b>口径与冲突：</b>${esc(conflictText(res))}`;
     $("#reviewQini").innerHTML = qiniSVG(res, state.k, model);
     $("#reviewQiniLegend").innerHTML = qiniLegend();
-    $("#qiniNote").textContent = `按预测分排序 · 每 10 万触达增量（处理等价） · 当前查看 ${MC[model]}`;
+    $("#qiniNote").textContent = `按预测分排序，每 10 万触达增量（处理等价），当前查看 ${MC[model]}`;
 
     const tableBody = KS.map((k) => {
       const rows = MODELS.map((candidate) => ({ model: candidate, row: policyRow(res, k, candidate) }));
@@ -453,8 +453,8 @@
     errorNode.textContent = "";
     $("#vdCards").innerHTML = `
       <div class="calc-card"><b>${fmtInt(calc.totalN)}</b><span>所需总样本</span></div>
-      <div class="calc-card"><b>${fmtInt(calc.treatmentN)}</b><span>处理组 · ${pct(calc.share, 0)}</span></div>
-      <div class="calc-card"><b>${fmtInt(calc.controlN)}</b><span>对照组 · ${pct(1 - calc.share, 0)}</span></div>`;
+      <div class="calc-card"><b>${fmtInt(calc.treatmentN)}</b><span>处理组，${pct(calc.share, 0)}</span></div>
+      <div class="calc-card"><b>${fmtInt(calc.controlN)}</b><span>对照组，${pct(1 - calc.share, 0)}</span></div>`;
     const res = dataFor(state.outcome);
     const scale = calc.totalN <= res.n.test ? "可由 Criteo 测试集量级覆盖" : `约为 Criteo 测试集规模的 ${fmtNum(calc.totalN / res.n.test, 1)} 倍`;
     noteNode.textContent =
@@ -468,7 +468,7 @@
     ensureValidationDefaults(state.outcome);
     const validation = state.validation;
     $("#validationPanel").innerHTML = `
-      <div class="panel-head"><h2>下一轮验证设计</h2><span>二比例检验 · 设计参考</span></div>
+      <div class="panel-head"><h2>下一轮验证设计</h2><span>二比例检验，设计参考</span></div>
       <div class="validation-grid">
         <div class="validation-form">
           <label>基线结果率（%）<input id="vdBaseline" type="number" min="0.01" max="99.99" step="0.01" value="${esc(validation.baseline)}"></label>
@@ -525,21 +525,21 @@
     const conversion = experiment.ate.test.conversion;
     $("#healthAte").innerHTML = `
       <div class="health-card">
-        <span class="kicker">主结果 · visit</span>
+        <span class="kicker">主结果：visit</span>
         <b>${pp(visit.ate)}</b>
-        <span>处理分配组 ${pct(visit.treated_rate)} vs 对照组 ${pct(visit.control_rate)} · 相对 ${pct(visit.relative_lift, 1)}<br>95% CI [${pp(visit.ci_low)}, ${pp(visit.ci_high)}]</span>
+        <span>处理分配组 ${pct(visit.treated_rate)} 对对照组 ${pct(visit.control_rate)}，相对 ${pct(visit.relative_lift, 1)}<br>95% CI [${pp(visit.ci_low)}, ${pp(visit.ci_high)}]</span>
       </div>
       <div class="health-card">
-        <span class="kicker">次要结果 · conversion（稀疏）</span>
+        <span class="kicker">次要结果：conversion（稀疏）</span>
         <b>${pp(conversion.ate, 3)}</b>
-        <span>处理分配组 ${pct(conversion.treated_rate, 2)} vs 对照组 ${pct(conversion.control_rate, 2)} · 95% CI [${pp(conversion.ci_low, 3)}, ${pp(conversion.ci_high, 3)}]<br>绝对 CI 略窄于 visit，但正例稀疏、相对不确定性更大</span>
+        <span>处理分配组 ${pct(conversion.treated_rate, 2)} 对对照组 ${pct(conversion.control_rate, 2)}，95% CI [${pp(conversion.ci_low, 3)}, ${pp(conversion.ci_high, 3)}]<br>绝对 CI 略窄于 visit，但正例稀疏、相对不确定性更大</span>
       </div>
       <div class="health-card">
         <span class="kicker">随机分组体检</span>
         <b>|SMD| ${fmtNum(experiment.max_abs_smd, 3)}</b>
-        <span>${fmtInt(experiment.n_total)} 实验单元 · 12 个匿名特征 · 85% / 15% 处理分配 · 经验阈值 0.1<br>可观测特征未见明显失衡；不等于自动排除所有实现错误</span>
+        <span>${fmtInt(experiment.n_total)} 实验单元，12 个匿名特征，85% / 15% 处理分配，经验阈值 0.1<br>可观测特征未见明显失衡；不等于自动排除所有实现错误</span>
       </div>`;
-    $("#balanceSummary").textContent = `|SMD| max ${fmtNum(experiment.max_abs_smd, 4)} · 12 个匿名特征`;
+    $("#balanceSummary").textContent = `|SMD| 最大 ${fmtNum(experiment.max_abs_smd, 4)}，12 个匿名特征`;
     $("#balanceChart").innerHTML = balanceSVG();
     $("#balanceNote").textContent =
       "SMD = (处理组均值 − 对照组均值) / 合并标准差。处理分配（treatment）是随机分配状态；实际曝光（exposure）只记录是否看到广告，不能替代处理分配。";
@@ -549,11 +549,11 @@
         const split = experiment.by_split[name];
         const total = Number(split.treated_n || 0) + Number(split.control_n || 0);
         const label = { train: "训练", valid: "验证", test: "测试" }[name];
-        return `<tr><td><b>${label}</b> <span class="tag">${name}</span></td><td class="num">${fmtInt(total)}</td><td class="num">${fmtInt(split.treated_n)}</td><td class="num">${fmtInt(split.control_n)}</td><td class="num">${pct(split.treated_share, 1)}</td><td class="num">${pct(split.treated_visit_rate)} / ${pct(split.control_visit_rate)}</td></tr>`;
+        return `<tr><td><b>${label}</b></td><td class="num">${fmtInt(total)}</td><td class="num">${fmtInt(split.treated_n)}</td><td class="num">${fmtInt(split.control_n)}</td><td class="num">${pct(split.treated_share, 1)}</td><td class="num">${pct(split.treated_visit_rate)} / ${pct(split.control_visit_rate)}</td></tr>`;
       })
       .join("");
     $("#healthSplit").innerHTML = `
-      <div class="panel-head"><h2>切分与样本量</h2><span>固定种子 42 · 70 / 15 / 15</span></div>
+      <div class="panel-head"><h2>切分与样本量</h2><span>固定种子 42，70 / 15 / 15</span></div>
       <div class="table-scroll">
         <table class="data-table">
           <thead><tr><th>切分</th><th class="num">总单元</th><th class="num">处理</th><th class="num">对照</th><th class="num">处理占比</th><th class="num">visit 处理/对照</th></tr></thead>
@@ -700,7 +700,7 @@
     $("#budgetKValue").textContent = `${budget.k}%`;
     $("#budgetReadouts").innerHTML = `
       <div class="readout-cell"><b>${fmtInt(scenario.nTarget)}</b><span>目标人数</span><small>测试集 ${fmtInt(scenario.nTest)} × ${budget.k}%</small></div>
-      <div class="readout-cell highlight"><b>${fmtInt(scenario.bestCalc?.inc)}</b><span>预计增量${outcomeLabel(budget.outcome)}</span><small>${MC[res.best_model]} · 每 10 万 ${fmtInt(scenario.best?.per100k)}</small></div>
+      <div class="readout-cell highlight"><b>${fmtInt(scenario.bestCalc?.inc)}</b><span>预计增量${outcomeLabel(budget.outcome)}</span><small>${MC[res.best_model]}，每 10 万 ${fmtInt(scenario.best?.per100k)}</small></div>
       <div class="readout-cell"><b>${signedInt(scenario.bestCalc?.net)}</b><span>情景净价值（元，示意）</span><small>价值 ${fmtInt(scenario.bestCalc?.value)} − 成本 ${fmtInt(scenario.bestCalc?.cost)}</small></div>
       <div class="readout-cell"><b>${signedInt(scenario.randomCalc.net)}</b><span>随机投放净价值（元，示意）</span><small>同容量对照基准</small></div>`;
     $("#budgetChart").innerHTML = budgetChartSVG(scenario, budget);
@@ -708,7 +708,7 @@
       `<span><i style="background:${COLORS[res.best_model]}"></i>默认策略（${MC[res.best_model]}）</span>` +
       `<span><i style="background:${COLORS.response}"></i>响应模型</span>` +
       `<span><i style="background:${COLORS.random}"></i>随机投放</span>`;
-    $("#budgetModelNote").textContent = `${outcomeLabel(budget.outcome)}口径 · 默认策略 ${MC[res.best_model]}${res.best_model === "response" ? "（与响应模型相同）" : ""}；预算曲线来自预计算缓存，不是实时训练。`;
+    $("#budgetModelNote").textContent = `${outcomeLabel(budget.outcome)}口径，默认策略 ${MC[res.best_model]}${res.best_model === "response" ? "（与响应模型相同）" : ""}；预算曲线来自预计算缓存，不是实时训练。`;
     $("#budgetNote").textContent =
       `口径：per100k 是处理等价尺度，假设选中目标全部进入处理分配时每 10 万目标的增量${outcomeLabel(budget.outcome)}；` +
       `情景净价值 = 增量${outcomeLabel(budget.outcome)} × 每次${outcomeLabel(budget.outcome)}价值 − 目标人数 × 单次触达成本。` +
@@ -781,10 +781,10 @@
           <p>引用：${esc(meta.source.citation)}。许可：${esc(meta.source.license)}。原始 gzip 与 Parquet 不入库，<code>python -m incrementlab all</code> 可复现。</p>
           <p class="formula-note">术语与决策边界见 GLOSSARY.md、ADR 0001–0003 与 README；它们随仓库公开。</p>
           <div class="method-links">
-            <a href="https://github.com/qq3505671095-coder/incrementlab/blob/main/GLOSSARY.md" target="_blank" rel="noopener">GLOSSARY.md ↗</a>
-            <a href="https://github.com/qq3505671095-coder/incrementlab/blob/main/docs/adr/0001-select-by-top-k-policy-value.md" target="_blank" rel="noopener">ADR 0001 ↗</a>
-            <a href="https://github.com/qq3505671095-coder/incrementlab/blob/main/docs/adr/0003-candidate-strategy-review-workbench.md" target="_blank" rel="noopener">ADR 0003 ↗</a>
-            <a href="https://github.com/qq3505671095-coder/incrementlab/blob/main/README.md" target="_blank" rel="noopener">README ↗</a>
+            <a href="https://github.com/qq3505671095-coder/incrementlab/blob/main/GLOSSARY.md" target="_blank" rel="noopener">GLOSSARY.md</a>
+            <a href="https://github.com/qq3505671095-coder/incrementlab/blob/main/docs/adr/0001-select-by-top-k-policy-value.md" target="_blank" rel="noopener">ADR 0001</a>
+            <a href="https://github.com/qq3505671095-coder/incrementlab/blob/main/docs/adr/0003-candidate-strategy-review-workbench.md" target="_blank" rel="noopener">ADR 0003</a>
+            <a href="https://github.com/qq3505671095-coder/incrementlab/blob/main/README.md" target="_blank" rel="noopener">README</a>
           </div>
         </section>
       </div>`;
