@@ -1,11 +1,19 @@
-# IncrementLab · 增量营销与政策评估
+# IncrementLab · 增量实验台
 
-> 基于 Criteo 随机实验，比较有限触达容量下的 Uplift 模型与 top-K 候选策略。
+> 用 Criteo 随机实验，检查分组、比较 Uplift 模型、观察 top-K 策略，并在示意成本/价值下模拟预算情景。
 
-- 在线项目：https://qq3505671095-coder.github.io/incrementlab/
+- 在线工具：https://qq3505671095-coder.github.io/incrementlab/
 - 术语与边界：[GLOSSARY.md](GLOSSARY.md)
 
-## 决策问题
+## 工具做什么
+
+- **实验台**：随机实验体检（样本量、85/15 分配、12 特征最大 |SMD|）+ 结果/容量/候选策略控制；Qini 曲线、当前容量读数与 top-K 表同步更新。
+- **模型对比**：visit / conversion 切换；响应模型、T-learner、X-learner 的 AUUC、验证均值、测试 top-K 并排比较。
+- **人群策略**：十分位柱状图与 CI、十分位明细、匿名特征区间候选；不是可部署人群包。
+- **预算模拟**：可调触达比例、单次触达成本、单次结果价值；分开显示 policy result 与情景净价值。
+- **方法**：ATE/CATE、treatment 分配 vs exposure、Qini/AUUC、top-K、净价值假设与数据边界。
+
+## 要回答的问题
 
 当触达预算只覆盖一部分用户时，应该用“谁更可能响应”的模型，还是用估计个体增量的 Uplift 模型？项目先核对随机实验，再比较响应模型、T-learner 与 X-learner；主结论按运营实际会使用的 top 5%–30% 区间选择，而不是只看整条曲线。
 
@@ -23,7 +31,13 @@
 
 - **探索性区间**：最高增量特征区间（f8 Q1）观测 uplift 3.77pp，最低区间（f0 Q4）仅 0.07pp；它们只是下一轮假设，不是部署人群规则。
 
-![IncrementLab 看板截图](docs/screenshot.png)
+![IncrementLab 增量实验台截图](docs/screenshot.png)
+
+## 文档与决策
+
+- [GLOSSARY.md](GLOSSARY.md)：处理分配、Uplift、top-K、Qini/AUUC 与 policy result 的术语。
+- [docs/adr/0001-select-by-top-k-policy-value.md](docs/adr/0001-select-by-top-k-policy-value.md)：按 top-K 政策值而不是整体 AUUC 选模型。
+- [docs/adr/0002-experiment-bench-and-budget-scenario.md](docs/adr/0002-experiment-bench-and-budget-scenario.md)：实验台把观测结果、成本价值假设分开。
 
 ## 这是什么 / 不是什么
 
@@ -47,7 +61,7 @@ py -3 -m pip install -r requirements.txt
 py -3 -m incrementlab download      # 311MB gzip，固定 revision 与 SHA256
 py -3 -m incrementlab build         # 清洗 → Parquet + 70/15/15 随机切分
 py -3 -m incrementlab models        # visit 与 conversion 两套模型（CPU 约 8–10 分钟）
-py -3 -m incrementlab report        # 看板 JSON、中文报告、README
+py -3 -m incrementlab report        # 实验台 JSON、中文报告、README
 py -3 -m incrementlab test
 ```
 或一条命令：`py -3 -m incrementlab all`（含训练，耗时较长）。
@@ -59,7 +73,7 @@ incrementlab/
 ├─ config.json
 ├─ incrementlab/            # download → prepare → uplift → report
 ├─ data/processed/          # 实验结果、模型对比、策略与预算曲线 JSON（已提交）
-├─ docs/                    # GitHub Pages 静态看板
+├─ docs/                    # GitHub Pages 静态工作台
 ├─ reports/                 # 中文报告
 └─ tests/
 ```

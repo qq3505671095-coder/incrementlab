@@ -152,7 +152,7 @@ def build_report_and_site():
             "selection": "模型选择使用验证集的 top 5%/10%/15%/20%/30% 平均 uplift（对齐运营容量），测试集只用于最终报告；随机切分按 70/15/15，固定种子。top-K 结果是点估计，项目没有计算模型差值 CI，需独立实验复测。",
             "conversion": "conversion 为稀疏次要结果（约 0.2–0.3%），单独建模。ATE 的绝对 CI 宽度约 0.035pp，小于 visit 的 0.148pp，但相对事件率和效应量的不确定性更大，解释需谨慎。",
             "policyResult": "Policy result 是给定容量 K 下选中子集的结果增量（top-K uplift / per100k），只描述容量约束内的观测结果，不含成本或价值假设。",
-            "netPolicyValue": "Net policy value 是在看板示意假设下，用 policy result 乘以每次结果价值、再减去目标人数乘单次触达成本得到的情景净价值；它不是观察到的商业结果或利润。",
+            "netPolicyValue": "Net policy value 是在实验台示意假设下，用 policy result 乘以每次结果价值、再减去目标人数乘单次触达成本得到的情景净价值；它不是观察到的商业结果或利润。",
         },
     }
 
@@ -163,8 +163,6 @@ def build_report_and_site():
     write("experiment.json", stats)
     write("visit.json", visit)
     write("conversion.json", conv)
-    from .search_index import write_search_index
-    write_search_index(data_dir)
 
     # ---------------- Chinese report ----------------
     lines = []
@@ -234,27 +232,35 @@ def build_report_and_site():
     lines.append("## 5. 方法、产品与复现\n")
     lines.append(
         "- **模型**：响应模型（只看实验组结果）、T-learner（实验组/对照组各一个 LightGBM 分类器，差值即 uplift）、X-learner（先用两个结果模型构造插补效应，再用两个 LightGBM 回归器估计）；验证集同时报告 AUUC 与 top-K 运营值。\n"
-        "- **产品**：静态看板六页——决策摘要、实验体检、模型对比（Qini 曲线 + top-K 表）、候选策略（十分位 + 探索性区间）、预算情景（可调 K/成本/结果价值，访问与转化切换）、方法边界。\n"
+        "- **产品**：五个工作台入口——实验台（实验体检 + 容量控制 + Qini + top-K）、模型对比、人群策略（十分位 + 特征区间）、预算模拟（可调 K/成本/结果价值，访问与转化切换）、方法。\n"
         "- **工程**：`download → build → models → report → test`；大文件（311MB gzip、Parquet）不入库，固定 revision 与 SHA256；`python -m incrementlab all` 可复现。\n"
     )
     lines.append("## 6. 局限\n")
     lines.append(
         "1. Criteo 特征是匿名数值，无法解释成具体人群标签（如年龄/消费力）；分群只能写成特征区间，不能包装成业务人群画像。\n"
-        "2. 85% 处理比例是数据采集设计；真实投放中若预算/触达能力不同，最优阈值会变化，看板的 K 应视为容量输入。\n"
+        "2. 85% 处理比例是数据采集设计；真实投放中若预算/触达能力不同，最优阈值会变化，实验台的 K 应视为容量输入。\n"
         "3. 测试集 top-K uplift 是同一批数据上的候选策略点估计；项目没有计算 top-K 或模型差值 CI（十分位有 CI）。6.21pp 与 5.01pp 的差不能称为显著，需独立实验复测。\n"
         "4. Uplift 模型估计的是条件平均处理效应（CATE），依赖模型正确设定；随机化只保证总体 ATE 的无偏识别。\n"
         "5. 数据来自单一广告平台与历史时段，外部效度有限；conversion 稀有，结论以 visit 为主。\n"
     )
-    lines.append("---\n数据：Criteo Uplift v2.1（CC BY-NC-SA 4.0）· 分析、建模、看板与报告：林存哲 / IncrementLab\n")
+    lines.append("---\n数据：Criteo Uplift v2.1（CC BY-NC-SA 4.0）· 分析、建模、工作台与报告：林存哲 / IncrementLab\n")
     (REPORTS / "analysis_report.md").write_text("\n".join(lines), encoding="utf-8")
 
     # ---------------- README ----------------
     readme = []
-    readme.append("# IncrementLab · 增量营销与政策评估\n")
-    readme.append("> 基于 Criteo 随机实验，比较有限触达容量下的 Uplift 模型与 top-K 候选策略。\n")
-    readme.append("- 在线项目：https://qq3505671095-coder.github.io/incrementlab/")
+    readme.append("# IncrementLab · 增量实验台\n")
+    readme.append("> 用 Criteo 随机实验，检查分组、比较 Uplift 模型、观察 top-K 策略，并在示意成本/价值下模拟预算情景。\n")
+    readme.append("- 在线工具：https://qq3505671095-coder.github.io/incrementlab/")
     readme.append("- 术语与边界：[GLOSSARY.md](GLOSSARY.md)\n")
-    readme.append("## 决策问题\n")
+    readme.append("## 工具做什么\n")
+    readme.append(
+        "- **实验台**：随机实验体检（样本量、85/15 分配、12 特征最大 |SMD|）+ 结果/容量/候选策略控制；Qini 曲线、当前容量读数与 top-K 表同步更新。\n"
+        "- **模型对比**：visit / conversion 切换；响应模型、T-learner、X-learner 的 AUUC、验证均值、测试 top-K 并排比较。\n"
+        "- **人群策略**：十分位柱状图与 CI、十分位明细、匿名特征区间候选；不是可部署人群包。\n"
+        "- **预算模拟**：可调触达比例、单次触达成本、单次结果价值；分开显示 policy result 与情景净价值。\n"
+        "- **方法**：ATE/CATE、treatment 分配 vs exposure、Qini/AUUC、top-K、净价值假设与数据边界。\n"
+    )
+    readme.append("## 要回答的问题\n")
     readme.append(
         "当触达预算只覆盖一部分用户时，应该用“谁更可能响应”的模型，还是用估计个体增量的 Uplift 模型？"
         "项目先核对随机实验，再比较响应模型、T-learner 与 X-learner；主结论按运营实际会使用的 top 5%–30% 区间选择，而不是只看整条曲线。\n"
@@ -266,7 +272,13 @@ def build_report_and_site():
     readme.append(f"- **口径冲突**：整体 AUUC（每 10 万样本）响应模型 {auuc_norm['response']} 高于 X-learner {auuc_norm['x_learner']}；但 top-10% 访问 uplift 点估计中 X-learner 为 {_pp(x10['uplift'], 2)}、响应模型为 {_pp(resp10['uplift'], 2)}。这是候选策略点估计差，不能称为显著确认。\n")
     readme.append(f"- **次要结果 conversion**：发生率仅约 0.2%–0.3%，单独建模；ATE +{_pp(ate_c['ate'])}，95% CI [{_pp(ate_c['ci_low'])}, {_pp(ate_c['ci_high'])}]。其绝对 CI 宽 {_pp(ate_c['ci_high'] - ate_c['ci_low'], 3)}，窄于 visit 的 {_pp(ate_v['ci_high'] - ate_v['ci_low'], 3)}，但正例稀疏、相对不确定性更大。\n")
     readme.append(f"- **探索性区间**：最高增量特征区间（{seg_top[0]['feature']} Q1）观测 uplift {_pp(seg_top[0]['uplift'], 2)}，最低区间（{seg_bottom[0]['feature']} Q{seg_bottom[0]['bin']}）仅 {_pp(seg_bottom[0]['uplift'], 2)}；它们只是下一轮假设，不是部署人群规则。\n")
-    readme.append("![IncrementLab 看板截图](docs/screenshot.png)\n")
+    readme.append("![IncrementLab 增量实验台截图](docs/screenshot.png)\n")
+    readme.append("## 文档与决策\n")
+    readme.append(
+        "- [GLOSSARY.md](GLOSSARY.md)：处理分配、Uplift、top-K、Qini/AUUC 与 policy result 的术语。\n"
+        "- [docs/adr/0001-select-by-top-k-policy-value.md](docs/adr/0001-select-by-top-k-policy-value.md)：按 top-K 政策值而不是整体 AUUC 选模型。\n"
+        "- [docs/adr/0002-experiment-bench-and-budget-scenario.md](docs/adr/0002-experiment-bench-and-budget-scenario.md)：实验台把观测结果、成本价值假设分开。\n"
+    )
     readme.append("## 这是什么 / 不是什么\n")
     readme.append(
         "- **是**：一个固定数据版本、可复现的因果建模与有限容量政策评估项目，展示实验体检、ATE/CATE、Qini/AUUC、top-K；ATE 与十分位提供区间，top-K 为点估计。\n"
@@ -288,7 +300,7 @@ def build_report_and_site():
         "py -3 -m incrementlab download      # 311MB gzip，固定 revision 与 SHA256\n"
         "py -3 -m incrementlab build         # 清洗 → Parquet + 70/15/15 随机切分\n"
         "py -3 -m incrementlab models        # visit 与 conversion 两套模型（CPU 约 8–10 分钟）\n"
-        "py -3 -m incrementlab report        # 看板 JSON、中文报告、README\n"
+        "py -3 -m incrementlab report        # 实验台 JSON、中文报告、README\n"
         "py -3 -m incrementlab test\n```\n"
         "或一条命令：`py -3 -m incrementlab all`（含训练，耗时较长）。\n"
     )
@@ -296,7 +308,7 @@ def build_report_and_site():
     readme.append(
         "```text\nincrementlab/\n├─ config.json\n├─ incrementlab/            # download → prepare → uplift → report\n"
         "├─ data/processed/          # 实验结果、模型对比、策略与预算曲线 JSON（已提交）\n"
-        "├─ docs/                    # GitHub Pages 静态看板\n├─ reports/                 # 中文报告\n└─ tests/\n```\n"
+        "├─ docs/                    # GitHub Pages 静态工作台\n├─ reports/                 # 中文报告\n└─ tests/\n```\n"
     )
     readme.append("\n## 数据来源与许可\n")
     readme.append(
