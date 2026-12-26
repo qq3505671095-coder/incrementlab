@@ -385,7 +385,11 @@
       "uplift": 0.011657,
       "per100k": 1165.7,
       "incremental_outcomes": 1222.3,
-      "treated_share": 0.868
+      "treated_share": 0.868,
+      "se": 0.00176,
+      "ci_low": 0.008162,
+      "ci_high": 0.015181,
+      "rel_ci_width": 0.602
     },
     {
       "k": 0.05,
@@ -398,7 +402,11 @@
       "uplift": 0.009709,
       "per100k": 970.9,
       "incremental_outcomes": 1018.1,
-      "treated_share": 0.8706
+      "treated_share": 0.8706,
+      "se": 0.001561,
+      "ci_low": 0.006719,
+      "ci_high": 0.012612,
+      "rel_ci_width": 0.607
     },
     {
       "k": 0.05,
@@ -411,7 +419,11 @@
       "uplift": 0.010723,
       "per100k": 1072.3,
       "incremental_outcomes": 1124.4,
-      "treated_share": 0.8698
+      "treated_share": 0.8698,
+      "se": 0.001698,
+      "ci_low": 0.007519,
+      "ci_high": 0.014005,
+      "rel_ci_width": 0.605
     },
     {
       "k": 0.05,
@@ -424,7 +436,11 @@
       "control_rate": null,
       "uplift": 0.001084,
       "per100k": 108.4,
-      "incremental_outcomes": 113.7
+      "incremental_outcomes": 113.7,
+      "se": 8.9e-05,
+      "ci_low": 0.000909,
+      "ci_high": 0.001259,
+      "rel_ci_width": 0.323
     },
     {
       "k": 0.1,
@@ -437,7 +453,11 @@
       "uplift": 0.007378,
       "per100k": 737.8,
       "incremental_outcomes": 1547.4,
-      "treated_share": 0.8635
+      "treated_share": 0.8635,
+      "se": 0.000914,
+      "ci_low": 0.005676,
+      "ci_high": 0.009195,
+      "rel_ci_width": 0.477
     },
     {
       "k": 0.1,
@@ -450,7 +470,11 @@
       "uplift": 0.00629,
       "per100k": 629.0,
       "incremental_outcomes": 1319.2,
-      "treated_share": 0.8641
+      "treated_share": 0.8641,
+      "se": 0.000847,
+      "ci_low": 0.004681,
+      "ci_high": 0.008001,
+      "rel_ci_width": 0.528
     },
     {
       "k": 0.1,
@@ -463,7 +487,11 @@
       "uplift": 0.006876,
       "per100k": 687.6,
       "incremental_outcomes": 1442.0,
-      "treated_share": 0.8644
+      "treated_share": 0.8644,
+      "se": 0.000881,
+      "ci_low": 0.005173,
+      "ci_high": 0.008559,
+      "rel_ci_width": 0.493
     },
     {
       "k": 0.1,
@@ -476,7 +504,11 @@
       "control_rate": null,
       "uplift": 0.001084,
       "per100k": 108.4,
-      "incremental_outcomes": 227.3
+      "incremental_outcomes": 227.3,
+      "se": 8.9e-05,
+      "ci_low": 0.000909,
+      "ci_high": 0.001259,
+      "rel_ci_width": 0.323
     },
     {
       "k": 0.15,
@@ -489,7 +521,11 @@
       "uplift": 0.005613,
       "per100k": 561.3,
       "incremental_outcomes": 1765.8,
-      "treated_share": 0.8589
+      "treated_share": 0.8589,
+      "se": 0.000576,
+      "ci_low": 0.004524,
+      "ci_high": 0.006751,
+      "rel_ci_width": 0.397
     },
     {
       "k": 0.15,
@@ -502,7 +538,11 @@
       "uplift": 0.004772,
       "per100k": 477.2,
       "incremental_outcomes": 1501.1,
-      "treated_share": 0.8599
+      "treated_share": 0.8599,
+      "se": 0.000533,
+      "ci_low": 0.003739,
+      "ci_high": 0.005824,
+      "rel_ci_width": 0.437
     },
     {
       "k": 0.15,
@@ -515,7 +555,11 @@
       "uplift": 0.005237,
       "per100k": 523.7,
       "incremental_outcomes": 1647.5,
-      "treated_share": 0.8603
+      "treated_share": 0.8603,
+      "se": 0.000566,
+      "ci_low": 0.004126,
+      "ci_high": 0.006344,
+      "rel_ci_width": 0.424
     },
     {
       "k": 0.15,
@@ -528,7 +572,11 @@
       "control_rate": null,
       "uplift": 0.001084,
       "per100k": 108.4,
-      "incremental_outcomes": 341.0
+      "incremental_outcomes": 341.0,
+      "se": 8.9e-05,
+      "ci_low": 0.000909,
+      "ci_high": 0.001259,
+      "rel_ci_width": 0.323
     },
     {
       "k": 0.2,
@@ -541,7 +589,11 @@
       "uplift": 0.004539,
       "per100k": 453.9,
       "incremental_outcomes": 1904.0,
-      "treated_share": 0.8569
+      "treated_share": 0.8569,
+      "se": 0.000441,
+      "ci_low": 0.003672,
+      "ci_high": 0.005383,
+      "rel_ci_width": 0.377
     },
     {
       "k": 0.2,
@@ -554,7 +606,11 @@
       "uplift": 0.003911,
       "per100k": 391.1,
       "incremental_outcomes": 1640.4,
-      "treated_share": 0.8573
+      "treated_share": 0.8573,
+      "se": 0.000411,
+      "ci_low": 0.0031,
+      "ci_high": 0.00466,
+      "rel_ci_width": 0.399
     },
     {
       "k": 0.2,
@@ -567,7 +623,11 @@
       "uplift": 0.004214,
       "per100k": 421.4,
       "incremental_outcomes": 1767.4,
-      "treated_share": 0.8577
+      "treated_share": 0.8577,
+      "se": 0.000424,
+      "ci_low": 0.003363,
+      "ci_high": 0.005027,
+      "rel_ci_width": 0.395
     },
     {
       "k": 0.2,
@@ -580,7 +640,11 @@
       "control_rate": null,
       "uplift": 0.001084,
       "per100k": 108.4,
-      "incremental_outcomes": 454.6
+      "incremental_outcomes": 454.6,
+      "se": 8.9e-05,
+      "ci_low": 0.000909,
+      "ci_high": 0.001259,
+      "rel_ci_width": 0.323
     },
     {
       "k": 0.3,
@@ -593,7 +657,11 @@
       "uplift": 0.003312,
       "per100k": 331.2,
       "incremental_outcomes": 2083.7,
-      "treated_share": 0.8542
+      "treated_share": 0.8542,
+      "se": 0.000306,
+      "ci_low": 0.002741,
+      "ci_high": 0.003864,
+      "rel_ci_width": 0.339
     },
     {
       "k": 0.3,
@@ -606,7 +674,11 @@
       "uplift": 0.00279,
       "per100k": 279.0,
       "incremental_outcomes": 1755.5,
-      "treated_share": 0.8542
+      "treated_share": 0.8542,
+      "se": 0.000288,
+      "ci_low": 0.002244,
+      "ci_high": 0.003344,
+      "rel_ci_width": 0.394
     },
     {
       "k": 0.3,
@@ -619,7 +691,11 @@
       "uplift": 0.003013,
       "per100k": 301.3,
       "incremental_outcomes": 1895.8,
-      "treated_share": 0.8547
+      "treated_share": 0.8547,
+      "se": 0.000304,
+      "ci_low": 0.002436,
+      "ci_high": 0.003564,
+      "rel_ci_width": 0.374
     },
     {
       "k": 0.3,
@@ -632,7 +708,11 @@
       "control_rate": null,
       "uplift": 0.001084,
       "per100k": 108.4,
-      "incremental_outcomes": 681.9
+      "incremental_outcomes": 681.9,
+      "se": 8.9e-05,
+      "ci_low": 0.000909,
+      "ci_high": 0.001259,
+      "rel_ci_width": 0.323
     },
     {
       "k": 0.5,
@@ -645,7 +725,11 @@
       "uplift": 0.002065,
       "per100k": 206.5,
       "incremental_outcomes": 2165.6,
-      "treated_share": 0.8514
+      "treated_share": 0.8514,
+      "se": 0.000188,
+      "ci_low": 0.001669,
+      "ci_high": 0.002388,
+      "rel_ci_width": 0.348
     },
     {
       "k": 0.5,
@@ -658,7 +742,11 @@
       "uplift": 0.00178,
       "per100k": 178.0,
       "incremental_outcomes": 1866.6,
-      "treated_share": 0.8515
+      "treated_share": 0.8515,
+      "se": 0.000172,
+      "ci_low": 0.001428,
+      "ci_high": 0.002073,
+      "rel_ci_width": 0.363
     },
     {
       "k": 0.5,
@@ -671,7 +759,11 @@
       "uplift": 0.002045,
       "per100k": 204.5,
       "incremental_outcomes": 2144.8,
-      "treated_share": 0.8489
+      "treated_share": 0.8489,
+      "se": 0.000184,
+      "ci_low": 0.001668,
+      "ci_high": 0.002373,
+      "rel_ci_width": 0.345
     },
     {
       "k": 0.5,
@@ -684,9 +776,376 @@
       "control_rate": null,
       "uplift": 0.001084,
       "per100k": 108.4,
-      "incremental_outcomes": 1136.5
+      "incremental_outcomes": 1136.5,
+      "se": 8.9e-05,
+      "ci_low": 0.000909,
+      "ci_high": 0.001259,
+      "rel_ci_width": 0.323
     }
   ],
+  "policy_ci": {
+    "method": "fixed-ranking paired bootstrap (Poisson(1), B=500, seed=42) on test split; conditions on trained model scores",
+    "n_boot": 500,
+    "seed": 42,
+    "by_k": {
+      "0.05": {
+        "response": {
+          "uplift": 0.011657,
+          "se": 0.00176,
+          "analytic_se": 0.001741,
+          "ci_low": 0.008162,
+          "ci_high": 0.015181,
+          "rel_ci_width": 0.602
+        },
+        "t_learner": {
+          "uplift": 0.009709,
+          "se": 0.001561,
+          "analytic_se": 0.001586,
+          "ci_low": 0.006719,
+          "ci_high": 0.012612,
+          "rel_ci_width": 0.607
+        },
+        "x_learner": {
+          "uplift": 0.010723,
+          "se": 0.001698,
+          "analytic_se": 0.001695,
+          "ci_low": 0.007519,
+          "ci_high": 0.014005,
+          "rel_ci_width": 0.605
+        }
+      },
+      "0.10": {
+        "response": {
+          "uplift": 0.007378,
+          "se": 0.000914,
+          "analytic_se": 0.000897,
+          "ci_low": 0.005676,
+          "ci_high": 0.009195,
+          "rel_ci_width": 0.477
+        },
+        "t_learner": {
+          "uplift": 0.00629,
+          "se": 0.000847,
+          "analytic_se": 0.000813,
+          "ci_low": 0.004681,
+          "ci_high": 0.008001,
+          "rel_ci_width": 0.528
+        },
+        "x_learner": {
+          "uplift": 0.006876,
+          "se": 0.000881,
+          "analytic_se": 0.000863,
+          "ci_low": 0.005173,
+          "ci_high": 0.008559,
+          "rel_ci_width": 0.493
+        }
+      },
+      "0.15": {
+        "response": {
+          "uplift": 0.005613,
+          "se": 0.000576,
+          "analytic_se": 0.000596,
+          "ci_low": 0.004524,
+          "ci_high": 0.006751,
+          "rel_ci_width": 0.397
+        },
+        "t_learner": {
+          "uplift": 0.004772,
+          "se": 0.000533,
+          "analytic_se": 0.000545,
+          "ci_low": 0.003739,
+          "ci_high": 0.005824,
+          "rel_ci_width": 0.437
+        },
+        "x_learner": {
+          "uplift": 0.005237,
+          "se": 0.000566,
+          "analytic_se": 0.000578,
+          "ci_low": 0.004126,
+          "ci_high": 0.006344,
+          "rel_ci_width": 0.424
+        }
+      },
+      "0.20": {
+        "response": {
+          "uplift": 0.004539,
+          "se": 0.000441,
+          "analytic_se": 0.000448,
+          "ci_low": 0.003672,
+          "ci_high": 0.005383,
+          "rel_ci_width": 0.377
+        },
+        "t_learner": {
+          "uplift": 0.003911,
+          "se": 0.000411,
+          "analytic_se": 0.000409,
+          "ci_low": 0.0031,
+          "ci_high": 0.00466,
+          "rel_ci_width": 0.399
+        },
+        "x_learner": {
+          "uplift": 0.004214,
+          "se": 0.000424,
+          "analytic_se": 0.000436,
+          "ci_low": 0.003363,
+          "ci_high": 0.005027,
+          "rel_ci_width": 0.395
+        }
+      },
+      "0.30": {
+        "response": {
+          "uplift": 0.003312,
+          "se": 0.000306,
+          "analytic_se": 0.000298,
+          "ci_low": 0.002741,
+          "ci_high": 0.003864,
+          "rel_ci_width": 0.339
+        },
+        "t_learner": {
+          "uplift": 0.00279,
+          "se": 0.000288,
+          "analytic_se": 0.000273,
+          "ci_low": 0.002244,
+          "ci_high": 0.003344,
+          "rel_ci_width": 0.394
+        },
+        "x_learner": {
+          "uplift": 0.003013,
+          "se": 0.000304,
+          "analytic_se": 0.000291,
+          "ci_low": 0.002436,
+          "ci_high": 0.003564,
+          "rel_ci_width": 0.374
+        }
+      },
+      "0.50": {
+        "response": {
+          "uplift": 0.002065,
+          "se": 0.000188,
+          "analytic_se": 0.000179,
+          "ci_low": 0.001669,
+          "ci_high": 0.002388,
+          "rel_ci_width": 0.348
+        },
+        "t_learner": {
+          "uplift": 0.00178,
+          "se": 0.000172,
+          "analytic_se": 0.000163,
+          "ci_low": 0.001428,
+          "ci_high": 0.002073,
+          "rel_ci_width": 0.363
+        },
+        "x_learner": {
+          "uplift": 0.002045,
+          "se": 0.000184,
+          "analytic_se": 0.000172,
+          "ci_low": 0.001668,
+          "ci_high": 0.002373,
+          "rel_ci_width": 0.345
+        }
+      }
+    },
+    "diffs": [
+      {
+        "k": 0.05,
+        "model_a": "x_learner",
+        "model_b": "response",
+        "diff": -0.000933,
+        "se": 0.000621,
+        "ci_low": -0.002091,
+        "ci_high": 0.000275,
+        "prob_positive": 0.06,
+        "crosses_zero": true
+      },
+      {
+        "k": 0.05,
+        "model_a": "x_learner",
+        "model_b": "t_learner",
+        "diff": 0.001014,
+        "se": 0.000888,
+        "ci_low": -0.000691,
+        "ci_high": 0.002792,
+        "prob_positive": 0.888,
+        "crosses_zero": true
+      },
+      {
+        "k": 0.05,
+        "model_a": "t_learner",
+        "model_b": "response",
+        "diff": -0.001947,
+        "se": 0.000891,
+        "ci_low": -0.003616,
+        "ci_high": -0.000138,
+        "prob_positive": 0.012,
+        "crosses_zero": false
+      },
+      {
+        "k": 0.1,
+        "model_a": "x_learner",
+        "model_b": "response",
+        "diff": -0.000503,
+        "se": 0.000288,
+        "ci_low": -0.001061,
+        "ci_high": 2.4e-05,
+        "prob_positive": 0.034,
+        "crosses_zero": true
+      },
+      {
+        "k": 0.1,
+        "model_a": "x_learner",
+        "model_b": "t_learner",
+        "diff": 0.000585,
+        "se": 0.000402,
+        "ci_low": -0.000258,
+        "ci_high": 0.001352,
+        "prob_positive": 0.918,
+        "crosses_zero": true
+      },
+      {
+        "k": 0.1,
+        "model_a": "t_learner",
+        "model_b": "response",
+        "diff": -0.001088,
+        "se": 0.000431,
+        "ci_low": -0.001901,
+        "ci_high": -0.000266,
+        "prob_positive": 0.004,
+        "crosses_zero": false
+      },
+      {
+        "k": 0.15,
+        "model_a": "x_learner",
+        "model_b": "response",
+        "diff": -0.000376,
+        "se": 0.000192,
+        "ci_low": -0.000736,
+        "ci_high": 9e-06,
+        "prob_positive": 0.026,
+        "crosses_zero": true
+      },
+      {
+        "k": 0.15,
+        "model_a": "x_learner",
+        "model_b": "t_learner",
+        "diff": 0.000465,
+        "se": 0.000275,
+        "ci_low": -0.00013,
+        "ci_high": 0.000989,
+        "prob_positive": 0.938,
+        "crosses_zero": true
+      },
+      {
+        "k": 0.15,
+        "model_a": "t_learner",
+        "model_b": "response",
+        "diff": -0.000841,
+        "se": 0.000259,
+        "ci_low": -0.001325,
+        "ci_high": -0.000364,
+        "prob_positive": 0.0,
+        "crosses_zero": false
+      },
+      {
+        "k": 0.2,
+        "model_a": "x_learner",
+        "model_b": "response",
+        "diff": -0.000326,
+        "se": 0.000134,
+        "ci_low": -0.000583,
+        "ci_high": -7.3e-05,
+        "prob_positive": 0.004,
+        "crosses_zero": false
+      },
+      {
+        "k": 0.2,
+        "model_a": "x_learner",
+        "model_b": "t_learner",
+        "diff": 0.000303,
+        "se": 0.000193,
+        "ci_low": -8e-05,
+        "ci_high": 0.000663,
+        "prob_positive": 0.932,
+        "crosses_zero": true
+      },
+      {
+        "k": 0.2,
+        "model_a": "t_learner",
+        "model_b": "response",
+        "diff": -0.000628,
+        "se": 0.000184,
+        "ci_low": -0.001015,
+        "ci_high": -0.000251,
+        "prob_positive": 0.0,
+        "crosses_zero": false
+      },
+      {
+        "k": 0.3,
+        "model_a": "x_learner",
+        "model_b": "response",
+        "diff": -0.000299,
+        "se": 8.3e-05,
+        "ci_low": -0.000457,
+        "ci_high": -0.000118,
+        "prob_positive": 0.0,
+        "crosses_zero": false
+      },
+      {
+        "k": 0.3,
+        "model_a": "x_learner",
+        "model_b": "t_learner",
+        "diff": 0.000223,
+        "se": 0.000134,
+        "ci_low": -5.4e-05,
+        "ci_high": 0.000478,
+        "prob_positive": 0.952,
+        "crosses_zero": true
+      },
+      {
+        "k": 0.3,
+        "model_a": "t_learner",
+        "model_b": "response",
+        "diff": -0.000522,
+        "se": 0.00013,
+        "ci_low": -0.000777,
+        "ci_high": -0.00026,
+        "prob_positive": 0.0,
+        "crosses_zero": false
+      },
+      {
+        "k": 0.5,
+        "model_a": "x_learner",
+        "model_b": "response",
+        "diff": -2e-05,
+        "se": 4.4e-05,
+        "ci_low": -0.000105,
+        "ci_high": 6.8e-05,
+        "prob_positive": 0.35,
+        "crosses_zero": true
+      },
+      {
+        "k": 0.5,
+        "model_a": "x_learner",
+        "model_b": "t_learner",
+        "diff": 0.000265,
+        "se": 7.3e-05,
+        "ci_low": 0.000135,
+        "ci_high": 0.000414,
+        "prob_positive": 1.0,
+        "crosses_zero": false
+      },
+      {
+        "k": 0.5,
+        "model_a": "t_learner",
+        "model_b": "response",
+        "diff": -0.000285,
+        "se": 7.4e-05,
+        "ci_low": -0.000439,
+        "ci_high": -0.000144,
+        "prob_positive": 0.0,
+        "crosses_zero": false
+      }
+    ]
+  },
   "deciles": [
     {
       "decile": 1,
@@ -1675,5 +2134,5 @@
     "tau1": 136,
     "tau0": 38
   },
-  "elapsed_sec": 121.4
+  "elapsed_sec": 264.9
 }

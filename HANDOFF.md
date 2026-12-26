@@ -55,4 +55,5 @@ py -3 -m unittest discover -s tests -v
 - 十分位与特征区间是探索性证据；f0–f11 匿名，不是年龄/消费力等画像，也不能当作可部署人群。
 - 预算的金额只是成本/价值假设下的情景净价值，不是 Criteo 商业参数或真实利润。
 - 页面不加载代码中的实验数据以外的源；原 `data/processed` 与 `docs/data` 数字保持不变。旧 `search-index.json` / 全局命令面板 / 跨项目入口已删除，不重新引入。
-- 前端 z 值表（α 0.05/0.10、power 80%/90%）与 `design.py` 的 NormalDist 值一致；改算法要两边同步并更新测试。
+- **测试集完整化（2026-12-26）**：`uplift.py` 对测试集输出固定排序配对 bootstrap（Poisson(1)，B=500，seed=42）的 top-K 95% CI 与 6 档容量 × 3 对模型差值 CI（`policy_ci`）；`visit` 在 top-5%/10% 上 X-learner 显著优于响应模型（+3.22pp [+2.44, +4.04] / +1.20pp [+0.77, +1.59]），top-15%–30% 差值跨 0，top-50% 响应模型反超；`conversion` 相对 CI 宽度 38%–61% 验证稀疏不确定性。URL hash 支持分享完整口径/容量/视角/验证设计与预算参数；评审场景支持 `localStorage["incrementlab.scenarios.v1"]` 保存/对比与 JSON 导出/导入。`verify.yml` 已加生成物防漂移校验。
+- 前端 z 值表（α 0.05/0.10、power 80%/90%）与 `design.py` 的 NormalDist 值一致（已有单测强校验）；改算法要两边同步并更新测试。

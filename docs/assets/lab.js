@@ -24,7 +24,153 @@
     userModel: null,
     validation: { outcome: null, baseline: "", mde: "", alpha: "0.05", power: "0.80", share: "0.50" },
     budget: { outcome: "visit", k: 10, cost: 0.5, value: 20, _lastOutcome: null },
+    scenarios: [],
   };
+  const SCENARIO_KEY = "incrementlab.scenarios.v1";
+
+  function loadScenarios() {
+    try {
+      const raw = localStorage.getItem(SCENARIO_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((item) => item && typeof item.id === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+  function saveScenarios() {
+    try {
+      localStorage.setItem(SCENARIO_KEY, JSON.stringify(state.scenarios));
+    } catch {
+      // Ignore storage quota errors.
+    }
+  }
+  function currentScenarioSnapshot() {
+    const res = dataFor(state.outcome);
+    const model = activeModel(res);
+    const row = policyRow(res, state.k, model) || {};
+    const b = memoBudget();
+    const vd = computeValidation();
+    return {
+      id: `sc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      label: `${outcomeLabel(state.outcome)} · top-${Math.round(state.k * 100)}% · ${MC[model]}`,
+      savedAt: new Date().toISOString().slice(0, 16).replace("T", " "),
+      outcome: state.outcome,
+      k: state.k,
+      lens: state.lens,
+      userModel: state.userModel,
+      model,
+      uplift: row.uplift ?? null,
+      ciLow: row.ci_low ?? null,
+      ciHigh: row.ci_high ?? null,
+      per100k: row.per100k ?? null,
+      budget: { outcome: b.outcome, k: b.k, cost: b.cost, value: b.value, net: b.scenario.bestCalc?.net ?? null },
+      validation: {
+        baseline: state.validation.baseline,
+        mde: state.validation.mde,
+        alpha: state.validation.alpha,
+        power: state.validation.power,
+        share: state.validation.share,
+        totalN: vd.error ? null : vd.totalN,
+      },
+    };
+  }
+  function buildShareHash(view = state.view) {
+    const params = new URLSearchParams();
+    params.set("outcome", state.outcome);
+    params.set("k", String(state.k));
+    params.set("lens", state.lens);
+    if (state.userModel) params.set("model", state.userModel);
+    if (state.validation.baseline) params.set("baseline", state.validation.baseline);
+    if (state.validation.mde) params.set("mde", state.validation.mde);
+    params.set("alpha", state.validation.alpha);
+    params.set("power", state.validation.power);
+    params.set("share", state.validation.share);
+    params.set("bk", String(state.budget.k));
+    params.set("bc", String(state.budget.cost));
+    params.set("bv", String(state.budget.value));
+    return `#${view}?${params.toString()}`;
+  }
+  function syncHash() {
+    history.replaceState(null, "", buildShareHash(state.view));
+  }
+  function applyHashState() {
+    const raw = location.hash.replace(/^#\/?/, "");
+    const [viewPart, queryPart] = raw.split("?");
+    let view = viewPart;
+    if (view === "lab" || view === "models" || view === "audience") view = "review";
+    if (!["review", "health", "budget", "method"].includes(view)) view = "review";
+    if (queryPart) {
+      const p = new URLSearchParams(queryPart);
+      const outcome = p.get("outcome");
+      if (outcome === "visit" || outcome === "conversion") {
+        state.outcome = outcome;
+        state.budget.outcome = outcome;
+      }
+      const k = Number(p.get("k"));
+      if (KS.some((x) => Math.abs(x - k) < 1e-6)) state.k = KS.find((x) => Math.abs(x - k) < 1e-6);
+      const lens = p.get("lens");
+      if (lens === "topk" || lens === "auuc") state.lens = lens;
+      const model = p.get("model");
+      if (model && MODELS.includes(model)) state.userModel = model;
+      const alpha = p.get("alpha");
+      if (alpha === "0.05" || alpha === "0.10") state.validation.alpha = alpha;
+      const power = p.get("power");
+      if (power === "0.80" || power === "0.90") state.validation.power = power;
+      const share = p.get("share");
+      if (["0.50", "0.85", "0.15"].includes(share)) state.validation.share = share;
+      const baseline = p.get("baseline");
+      const mde = p.get("mde");
+      if (baseline && Number(baseline) > 0 && Number(baseline) < 100) {
+        state.validation.outcome = state.outcome;
+        state.validation.baseline = baseline;
+      }
+      if (mde && Number(mde) > 0) {
+        state.validation.outcome = state.outcome;
+        state.validation.mde = mde;
+      }
+      const bk = Number(p.get("bk"));
+      if (bk >= 2 && bk <= 50) state.budget.k = Math.round(bk);
+      const bc = Number(p.get("bc"));
+      const bv = Number(p.get("bv"));
+      if (Number.isFinite(bc) && bc >= 0) {
+        state.budget.cost = bc;
+        state.budget._lastOutcome = state.budget.outcome;
+      }
+      if (Number.isFinite(bv) && bv >= 0) {
+        state.budget.value = bv;
+        state.budget._lastOutcome = state.budget.outcome;
+      }
+    }
+    return view;
+  }
+  function renderScenarioBar() {
+    const box = $("#scenarioBar");
+    if (!box) return;
+    const rows = state.scenarios
+      .map(
+        (sc) => `<tr>
+          <td><button type="button" class="link-btn" data-load-scenario="${esc(sc.id)}"><b>${esc(sc.label)}</b></button><br><small>${esc(sc.savedAt)}</small></td>
+          <td class="num">${pp(sc.uplift)}</td>
+          <td class="num">${sc.ciLow != null ? `[${pp(sc.ciLow)}, ${pp(sc.ciHigh)}]` : "—"}</td>
+          <td class="num">${sc.budget?.net != null ? signedInt(sc.budget.net) : "—"}</td>
+          <td class="num">${sc.validation?.totalN != null ? fmtInt(sc.validation.totalN) : "—"}</td>
+          <td><button type="button" class="ghost-btn mini-btn" data-del-scenario="${esc(sc.id)}">移除</button></td>
+        </tr>`
+      )
+      .join("");
+    box.innerHTML = `
+      <div class="panel-head">
+        <h2>评审场景对比（${state.scenarios.length}）</h2>
+        <div class="scenario-actions">
+          <button type="button" class="ghost-btn mini-btn" id="exportScenariosBtn">导出 JSON</button>
+          <label class="ghost-btn mini-btn file-label">导入 JSON<input type="file" id="importScenariosInput" accept="application/json,.json" hidden></label>
+          ${state.scenarios.length ? '<button type="button" class="ghost-btn mini-btn" id="clearScenariosBtn">清空</button>' : ""}
+        </div>
+      </div>
+      ${state.scenarios.length
+        ? `<div class="table-scroll"><table class="data-table"><thead><tr><th>场景（点击载入）</th><th class="num">观测增量</th><th class="num">95% CI</th><th class="num">情景净价值</th><th class="num">下轮样本量</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+        : '<p class="note" style="margin:6px 0 0">点右上角「保存场景」把当前口径、容量、预算和验证设计存到本机，可并排对比或导出 JSON 分享。</p>'}`;
+  }
 
   const esc = (value) =>
     String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -141,12 +287,23 @@
   function conflictText(res) {
     const topkWin = lensWinner(res, "topk");
     const auucWin = lensWinner(res, "auuc");
+    const hasCi = Boolean(res.policy_ci?.diffs?.length);
+    const diffAtK = hasCi
+      ? res.policy_ci.diffs.find(
+          (d) =>
+            Math.abs(d.k - state.k) < 1e-7 &&
+            ((d.model_a === topkWin && d.model_b === auucWin) || (d.model_a === auucWin && d.model_b === topkWin))
+        )
+      : null;
+    const ciClause = diffAtK
+      ? `；当前 top-${Math.round(state.k * 100)}% 配对 bootstrap（固定排序，B=${res.policy_ci.n_boot}）差值 ${pp(diffAtK.diff)}，95% CI [${pp(diffAtK.ci_low)}, ${pp(diffAtK.ci_high)}]（${diffAtK.crosses_zero ? "跨 0，未排除随机误差" : "不跨 0，测试集固定排序下有区分"}）`
+      : "；未提供当前差值置信区间，需独立实验复测";
     if (topkWin === auucWin) {
-      return `当前 ${outcomeLabel(res.outcome)} 口径下，两种视角都指向 ${MC[topkWin]}（验证 AUUC/10万 ${fmtNum(auucValidPer100k(res, auucWin), 1)} vs 其余模型；整体 AUUC 测试集/10万 ${fmtNum(auucTestPer100k(res, auucWin), 1)}）。${res.outcome === "conversion" ? "conversion 是稀疏次要结果，正例少、相对不确定性更大，只作参考。" : ""}`;
+      return `当前 ${outcomeLabel(res.outcome)} 口径下，两种视角都指向 ${MC[topkWin]}（验证 AUUC/10万 ${fmtNum(auucValidPer100k(res, auucWin), 1)} vs 其余模型；整体 AUUC 测试集/10万 ${fmtNum(auucTestPer100k(res, auucWin), 1)}）。${res.outcome === "conversion" ? "conversion 是稀疏次要结果，正例少、相对 CI 宽度显著大于 visit，只作参考。" : ""}`;
     }
     const topkVal = res.policy_valid?.[topkWin]?.avg_5_30;
     const auucVal = res.policy_valid?.[auucWin]?.avg_5_30;
-    return `默认口径（验证集 top 5–30% 平均观测增量）选 ${MC[topkWin]}（${pp(topkVal)}）；整体 AUUC 视角（验证集/10万：${MODELS.map((model) => `${MC[model]} ${fmtNum(auucValidPer100k(res, model), 1)}`).join(" · ")}；随机基准 ${fmtNum(randomAuuc(res), 1)}）会选 ${MC[auucWin]}（其验证均值 ${pp(auucVal)}）。这是口径差异，不是显著性：top-K 是测试集点估计，项目没有模型差值 CI，需独立实验复测。`;
+    return `默认口径（验证集 top 5–30% 平均观测增量）选 ${MC[topkWin]}（${pp(topkVal)}）；整体 AUUC 视角（验证集/10万：${MODELS.map((model) => `${MC[model]} ${fmtNum(auucValidPer100k(res, model), 1)}`).join(" · ")}；随机基准 ${fmtNum(randomAuuc(res), 1)}）会选 ${MC[auucWin]}（其验证均值 ${pp(auucVal)}）。这是口径差异${ciClause}。`;
   }
 
   /* ---------- Charts ---------- */
@@ -312,10 +469,12 @@
         <span class="subtle">${res.outcome}（${outcomeLabel(res.outcome)}），top-${Math.round(state.k * 100)}%，${lensLabel(state.lens)}</span>
       </div>
       ${state.userModel ? '<button type="button" class="ghost-btn" data-reset-model>恢复口径默认</button>' : ""}`;
+    const ciShort = row?.ci_low != null ? `95% CI [${pp(row.ci_low)}, ${pp(row.ci_high)}]` : "未含 CI";
+    const relTag = row?.rel_ci_width != null ? ` · 相对宽度 ${fmtNum(row.rel_ci_width * 100, 0)}%` : "";
     $("#evidenceReadouts").innerHTML = `
       <div class="readout-cell"><b>${fmtInt(row?.n_target)}</b><span>本次目标人数</span><small>测试集 ${fmtInt(res.n.test)} × ${Math.round(state.k * 100)}%</small></div>
-      <div class="readout-cell highlight"><b>${pp(row?.uplift)}</b><span>观测${outcomeLabel(res.outcome)}增量</span><small>随机投放 ${pp(randomRow?.uplift)}${multiple ? `，${fmtNum(multiple, 1)}×` : ""}</small></div>
-      <div class="readout-cell"><b>${fmtInt(row?.per100k)}</b><span>每 10 万触达增量（处理等价）</span><small>${res.outcome}，不含成本或价值</small></div>
+      <div class="readout-cell highlight"><b>${pp(row?.uplift)}</b><span>观测${outcomeLabel(res.outcome)}增量</span><small>${ciShort}${relTag}</small></div>
+      <div class="readout-cell"><b>${fmtInt(row?.per100k)}</b><span>每 10 万触达增量（处理等价）</span><small>随机 ${pp(randomRow?.uplift)}${multiple ? `，${fmtNum(multiple, 1)}×` : ""}</small></div>
       <div class="readout-cell"><b>${MC[model]}</b><span>当前候选策略</span><small>验证 top 5–30% 均值 ${pp(valid)}</small></div>`;
     const note = $("#conflictNote");
     note.className = lensWinner(res, "topk") === lensWinner(res, "auuc") ? "callout alt" : "callout";
@@ -329,10 +488,14 @@
       const bestValue = Math.max(...rows.filter((entry) => entry.row).map((entry) => entry.row.uplift));
       const bestAtK = rows.find((entry) => entry.row && Math.abs(entry.row.uplift - bestValue) < 1e-12)?.model;
       const random = policyRow(res, k, "random");
+      const cell = (entry) => {
+        const ci = entry.row?.ci_low != null ? `<br><small class="ci-sub">[${pp(entry.row.ci_low, 2)}, ${pp(entry.row.ci_high, 2)}]</small>` : "";
+        return `<td class="num ${entry.model === bestAtK ? "best" : ""}">${entry.model === model ? `<b>${pp(entry.row?.uplift)}</b>` : pp(entry.row?.uplift)}${ci}</td>`;
+      };
       return `<tr class="${Math.abs(k - state.k) < 1e-9 ? "selected" : ""}">
         <td><b>top-${Math.round(k * 100)}%</b></td>
         <td class="num">${fmtInt(rows[0]?.row?.n_target)}</td>
-        ${rows.map((entry) => `<td class="num ${entry.model === bestAtK ? "best" : ""}">${entry.model === model ? `<b>${pp(entry.row?.uplift)}</b>` : pp(entry.row?.uplift)}</td>`).join("")}
+        ${rows.map(cell).join("")}
         <td class="num">${pp(random?.uplift)}</td>
         <td>${bestAtK ? MC[bestAtK] : "—"}</td>
       </tr>`;
@@ -342,7 +505,65 @@
         <thead><tr><th>容量</th><th class="num">目标人数</th>${MODELS.map((candidate) => `<th class="num">${candidate === model ? "▸ " : ""}${MC[candidate]}</th>`).join("")}<th class="num">随机投放</th><th>该容量最高</th></tr></thead>
         <tbody>${tableBody}</tbody>
       </table>
-      <p class="note">观测增量为测试集点估计；未计算 top-K 或模型差值 CI，不能把候选之间的差值称为显著。</p>`;
+      <p class="note">${res.policy_ci ? `95% CI 为测试集固定排序配对 bootstrap（Poisson(1)，B=${res.policy_ci.n_boot}），衡量给定模型得分下的测试抽样误差，不含重训方差。` : "观测增量为测试集点估计。"}</p>`;
+    renderModelDiffPanel(res);
+  }
+
+  function renderModelDiffPanel(res) {
+    const panel = $("#modelDiffPanel");
+    if (!panel) return;
+    const diffs = res.policy_ci?.diffs || [];
+    if (!diffs.length) {
+      panel.innerHTML = `<div class="panel-head"><h2>模型配对差值 95% CI</h2><span>尚未生成 bootstrap 结果</span></div><p class="note">运行 <code>py -3 -m incrementlab.uplift --outcome ${esc(res.outcome)}</code> 后显示。</p>`;
+      return;
+    }
+    const atK = diffs.filter((d) => Math.abs(d.k - state.k) < 1e-7);
+    const W = 560;
+    const rowH = 38;
+    const T = 26;
+    const L = 190;
+    const R = 82;
+    const H = T + atK.length * rowH + 22;
+    const vals = atK.flatMap((d) => [d.ci_low, d.ci_high, 0]);
+    const pad = Math.max(0.001, (Math.max(...vals) - Math.min(...vals)) * 0.12);
+    const lo = Math.min(...vals) - pad;
+    const hi = Math.max(...vals) + pad;
+    const x = (v) => L + ((v - lo) / (hi - lo || 1)) * (W - L - R);
+    let svg = `<svg viewBox="0 0 ${W} ${H}" class="diff-forest" role="img" aria-label="模型配对差值置信区间">`;
+    for (let i = 0; i <= 4; i++) {
+      const v = lo + ((hi - lo) * i) / 4;
+      svg += `<line x1="${x(v).toFixed(1)}" x2="${x(v).toFixed(1)}" y1="${T - 6}" y2="${H - 20}" class="grid-line"/>`;
+      svg += `<text x="${x(v).toFixed(1)}" y="${H - 5}" text-anchor="middle" class="axis-text">${pp(v, 2)}</text>`;
+    }
+    svg += `<line x1="${x(0).toFixed(1)}" x2="${x(0).toFixed(1)}" y1="${T - 6}" y2="${H - 20}" stroke="#bd8127" stroke-dasharray="3 4"/>`;
+    atK.forEach((d, idx) => {
+      const yy = T + idx * rowH + 17;
+      const color = d.crosses_zero ? "#677787" : d.diff > 0 ? "#0d8a78" : "#b24a3f";
+      const label = `${MC[d.model_a]} − ${MC[d.model_b]}`;
+      svg += `<text x="${L - 10}" y="${yy + 4}" text-anchor="end" font-size="11.5" fill="#16212c">${esc(label)}</text>`;
+      svg += `<line x1="${x(d.ci_low).toFixed(1)}" x2="${x(d.ci_high).toFixed(1)}" y1="${yy}" y2="${yy}" stroke="${color}" stroke-width="3.2" stroke-linecap="round"/>`;
+      svg += `<circle cx="${x(d.diff).toFixed(1)}" cy="${yy}" r="4.5" fill="${color}" stroke="#fff" stroke-width="1.2"/>`;
+      svg += `<text x="${W - R + 8}" y="${yy + 4}" font-size="11" font-weight="650" fill="${color}">${d.diff > 0 ? "+" : ""}${pp(d.diff, 2)}</text>`;
+    });
+    svg += `<text x="${(L + W - R) / 2}" y="14" text-anchor="middle" font-size="10.5" fill="#5d6c7b">top-${Math.round(state.k * 100)}% 配对 bootstrap 95% CI（B=${res.policy_ci.n_boot}）</text></svg>`;
+    const rows = atK
+      .map(
+        (d) => `<tr>
+          <td><b>${esc(MC[d.model_a])} − ${esc(MC[d.model_b])}</b></td>
+          <td class="num">${d.diff > 0 ? "+" : ""}${pp(d.diff, 2)}</td>
+          <td class="num">[${pp(d.ci_low, 2)}, ${pp(d.ci_high, 2)}]</td>
+          <td class="num">${fmtNum(d.prob_positive * 100, 1)}%</td>
+          <td><span class="tag ${d.crosses_zero ? "warn" : "good"}">${d.crosses_zero ? "CI 跨 0" : "CI 不跨 0"}</span></td>
+        </tr>`
+      )
+      .join("");
+    panel.innerHTML = `
+      <div class="panel-head"><h2>模型配对差值 95% CI（top-${Math.round(state.k * 100)}%）</h2><span>固定排序配对 bootstrap · B=${res.policy_ci.n_boot}</span></div>
+      <div class="evidence-grid diff-grid">
+        <div class="chart-scroll">${svg}</div>
+        <div class="table-scroll"><table class="data-table"><thead><tr><th>模型对比</th><th class="num">差值</th><th class="num">95% CI</th><th class="num">P(差值&gt;0)</th><th>判定</th></tr></thead><tbody>${rows}</tbody></table></div>
+      </div>
+      <p class="note">${esc(res.policy_ci.method)}。该区间反映给定已训练模型得分下的测试集抽样不确定性，不含重训随机性；${res.outcome === "conversion" ? "conversion 为稀疏事件，即使绝对 CI 窄，相对 CI 宽度仍显著大于 visit。" : "仍建议独立线上实验复测。"}</p>`;
   }
 
   function decileTable(res) {
@@ -512,6 +733,7 @@
     $$("#reviewCapacityButtons button").forEach((button) => button.classList.toggle("active", Math.abs(Number(button.dataset.k) - state.k) < 1e-9));
     renderStrategyList(res);
     renderEvidence(res, activeModel(res));
+    renderScenarioBar();
     renderAudience(res);
     ensureValidationDefaults(state.outcome);
     if ($("#validationPanel").dataset.outcome !== state.outcome) renderValidationPanel();
@@ -769,7 +991,7 @@
           <h2>边界</h2>
           <ul>
             <li>f0–f11 是匿名特征，不能解释成年龄、消费力等业务字段；十分位与特征区间只是下一轮实验假设，不是可部署人群包。</li>
-            <li>top-K uplift 是测试集点估计；项目没有计算 top-K 或模型差值 CI，不能把候选之间的差值称为显著。</li>
+            <li><b>top-K 结果的 95% CI：</b>固定排序配对 bootstrap（Poisson(1)，B=500）给出每个容量下的 95% CI 与模型差值 CI，仅反映给定训练模型得分下的测试集抽样误差，不含重训方差；仍需独立实验复测。</li>
             <li>成本与价值参数是模拟器假设，不是 Criteo 的真实商业参数；情景净价值不是观察到的利润。</li>
             <li>随机化支持总体 ATE 的识别；Uplift 模型估计的 CATE 仍依赖模型设定。单一广告平台与历史时段限制外部效度。</li>
             <li>下一轮验证设计使用二比例正态近似，是样本量规划参考，不是当前实验的推断。</li>
@@ -833,7 +1055,7 @@
       "",
       "## 证据读数",
       "",
-      `- 观测${outcomeLabel(state.outcome)}增量：${pp(row.uplift)}；随机投放基线 ${pp(randomRow.uplift)}${multiple ? `（${fmtNum(multiple, 1)}×）` : ""}`,
+      "- 观测" + outcomeLabel(state.outcome) + "增量：" + pp(row.uplift) + (row.ci_low != null ? `（95% CI [${pp(row.ci_low)}, ${pp(row.ci_high)}]${row.rel_ci_width != null ? `，相对宽度 ${fmtNum(row.rel_ci_width * 100, 0)}%` : ""}）` : "") + `；随机投放基线 ${pp(randomRow.uplift)}${multiple ? `（${fmtNum(multiple, 1)}×）` : ""}`,
       `- 每 10 万触达增量（处理等价）：${fmtInt(row.per100k)}；不含成本/价值，也不表示全员实际曝光`,
       `- 候选策略：${candidates}`,
       `- 口径与冲突：${conflictText(res)}`,
@@ -853,7 +1075,7 @@
       "## 边界与提醒",
       "",
       "- 主 estimand 是 treatment 处理分配效应；exposure 仅记录实际曝光，不替代处理分配。",
-      "- top-K uplift 是测试集点估计；没有计算 top-K 或模型差值 CI，不能把候选之间的差值称为显著（例如 visit top-10% 的 X-learner 6.21pp 对响应模型 5.01pp 需独立实验复测）。",
+      `- top-K 95% CI 与模型配对差值 CI 采用固定排序配对 bootstrap（Poisson(1)，B=${res.policy_ci?.n_boot || 500}），衡量给定已训练模型得分下的测试集抽样误差，不含重训方差；仍需独立实验复测。`,
       "- f0–f11 为匿名特征，十分位与特征区间是探索性证据，不能翻译成业务人群标签或部署规则。",
       "- 数据来自单一广告平台与历史时段，外部效度有限；conversion 是稀疏次要结果。",
       "",
@@ -911,10 +1133,7 @@
   /* ---------- Navigation / init ---------- */
 
   function viewFromHash() {
-    const raw = location.hash.replace(/^#\/?/, "").split("?")[0];
-    if (raw === "lab" || raw === "models" || raw === "audience") return "review";
-    if (["review", "health", "budget", "method"].includes(raw)) return raw;
-    return "review";
+    return applyHashState();
   }
 
   function showView(view, updateHash = true) {
@@ -927,7 +1146,7 @@
       panel.classList.toggle("active", active);
     });
     if (updateHash) {
-      history.replaceState(null, "", `#${view}`);
+      syncHash();
       window.scrollTo({ top: 0, behavior: "auto" });
     }
     if (view === "review") renderReview();
@@ -951,12 +1170,14 @@
       state.userModel = null;
       state.budget.outcome = state.outcome;
       renderReview();
+      syncHash();
     });
     $("#reviewCapacityButtons").addEventListener("click", (event) => {
       const button = event.target.closest("[data-k]");
       if (!button) return;
       state.k = Number(button.dataset.k);
       renderReview();
+      syncHash();
     });
     $("#lensToggle").addEventListener("click", (event) => {
       const button = event.target.closest("[data-lens]");
@@ -964,6 +1185,7 @@
       state.lens = button.dataset.lens;
       state.userModel = null;
       renderReview();
+      syncHash();
     });
     $("#strategyList").addEventListener("click", (event) => {
       const button = event.target.closest("[data-model]");
@@ -974,11 +1196,107 @@
       if (state.userModel === model || model === defaultModel) state.userModel = null;
       else state.userModel = model;
       renderReview();
+      syncHash();
     });
     $("#evidenceHead").addEventListener("click", (event) => {
       if (!event.target.closest("[data-reset-model]")) return;
       state.userModel = null;
       renderReview();
+      syncHash();
+    });
+    $("#copyShareLinkBtn")?.addEventListener("click", async (event) => {
+      const btn = event.currentTarget;
+      const url = `${location.origin}${location.pathname}${buildShareHash(state.view)}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        flashButton(btn, "已复制链接");
+      } catch {
+        window.prompt("复制分享链接：", url);
+      }
+    });
+    $("#saveScenarioBtn")?.addEventListener("click", (event) => {
+      state.scenarios.unshift(currentScenarioSnapshot());
+      state.scenarios = state.scenarios.slice(0, 20);
+      saveScenarios();
+      renderScenarioBar();
+      flashButton(event.currentTarget, "已保存场景");
+    });
+    $("#scenarioBar")?.addEventListener("click", (event) => {
+      const loadBtn = event.target.closest("[data-load-scenario]");
+      if (loadBtn) {
+        const sc = state.scenarios.find((item) => item.id === loadBtn.dataset.loadScenario);
+        if (!sc) return;
+        state.outcome = sc.outcome === "conversion" ? "conversion" : "visit";
+        if (KS.some((x) => Math.abs(x - sc.k) < 1e-6)) state.k = KS.find((x) => Math.abs(x - sc.k) < 1e-6);
+        state.lens = sc.lens === "auuc" ? "auuc" : "topk";
+        state.userModel = sc.userModel && MODELS.includes(sc.userModel) ? sc.userModel : null;
+        if (sc.budget) {
+          state.budget.outcome = sc.budget.outcome === "conversion" ? "conversion" : "visit";
+          state.budget.k = Number(sc.budget.k) || 10;
+          state.budget.cost = Number(sc.budget.cost) || 0;
+          state.budget.value = Number(sc.budget.value) || 0;
+          state.budget._lastOutcome = state.budget.outcome;
+        }
+        if (sc.validation) {
+          state.validation.outcome = state.outcome;
+          state.validation.baseline = String(sc.validation.baseline || "");
+          state.validation.mde = String(sc.validation.mde || "");
+          state.validation.alpha = sc.validation.alpha === "0.10" ? "0.10" : "0.05";
+          state.validation.power = sc.validation.power === "0.90" ? "0.90" : "0.80";
+          state.validation.share = ["0.50", "0.85", "0.15"].includes(sc.validation.share) ? sc.validation.share : "0.50";
+        }
+        renderValidationPanel();
+        renderReview();
+        syncHash();
+        return;
+      }
+      const delBtn = event.target.closest("[data-del-scenario]");
+      if (delBtn) {
+        state.scenarios = state.scenarios.filter((item) => item.id !== delBtn.dataset.delScenario);
+        saveScenarios();
+        renderScenarioBar();
+        return;
+      }
+      if (event.target.id === "exportScenariosBtn") {
+        downloadFile(
+          `incrementlab_scenarios_${new Date().toISOString().slice(0, 10)}.json`,
+          JSON.stringify({ schema: "incrementlab.scenarios.v1", exportedAt: new Date().toISOString(), items: state.scenarios }, null, 2),
+          "application/json;charset=utf-8"
+        );
+        flashButton(event.target, "已导出");
+        return;
+      }
+      if (event.target.id === "clearScenariosBtn") {
+        state.scenarios = [];
+        saveScenarios();
+        renderScenarioBar();
+      }
+    });
+    $("#scenarioBar")?.addEventListener("change", (event) => {
+      if (event.target.id !== "importScenariosInput") return;
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || "{}"));
+          const list = Array.isArray(parsed) ? parsed : parsed.items;
+          if (!Array.isArray(list)) throw new Error("JSON 格式不正确");
+          const existing = new Map(state.scenarios.map((item) => [item.id, item]));
+          for (const raw of list) {
+            if (!raw || typeof raw.id !== "string" || !["visit", "conversion"].includes(raw.outcome)) continue;
+            existing.set(raw.id, raw);
+          }
+          state.scenarios = Array.from(existing.values()).slice(0, 20);
+          saveScenarios();
+          renderScenarioBar();
+        } catch (err) {
+          alert(`导入失败：${err.message}`);
+        } finally {
+          event.target.value = "";
+        }
+      };
+      reader.readAsText(file, "utf-8");
     });
     $("#validationPanel").addEventListener("input", (event) => {
       if (event.target.id === "vdBaseline") state.validation.baseline = event.target.value;
@@ -1034,13 +1352,15 @@
       $("#view-review .review-wrap").innerHTML = `<div class="error-box">数据加载失败：${esc(error.message)}</div>`;
       return;
     }
+    state.scenarios = loadScenarios();
     $("#reviewCapacityButtons").innerHTML = KS.map(
       (k) => `<button type="button" data-k="${k}">${Math.round(k * 100)}%</button>`
     ).join("");
+    const initialView = applyHashState();
     attachEvents();
     ensureValidationDefaults(state.outcome);
     renderValidationPanel();
-    showView(viewFromHash(), false);
+    showView(initialView, false);
     document.documentElement.dataset.ready = "1";
   }
 

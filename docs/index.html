@@ -48,6 +48,8 @@
           </div>
           <div class="review-actions">
             <span class="status-chip">观测读数，非投放系统</span>
+            <button type="button" class="ghost-btn" id="copyShareLinkBtn">复制分享链接</button>
+            <button type="button" class="ghost-btn" id="saveScenarioBtn">保存场景</button>
             <button type="button" class="ghost-btn" id="printMemoBtn">打印 / PDF</button>
             <button type="button" class="primary-btn" id="exportMemoBtn">导出评审 memo .md</button>
           </div>
@@ -84,6 +86,7 @@
             <div class="evidence-head" id="evidenceHead"></div>
             <div class="evidence-readouts" id="evidenceReadouts"></div>
             <div class="callout" id="conflictNote"></div>
+            <section class="panel scenario-panel" id="scenarioBar" aria-label="已保存评审场景"></section>
             <div class="evidence-grid">
               <section class="panel">
                 <div class="panel-head"><h2>累计增量曲线</h2><span id="qiniNote">Qini / AUUC 视角</span></div>
@@ -91,10 +94,11 @@
                 <div class="chart-legend" id="reviewQiniLegend"></div>
               </section>
               <section class="panel">
-                <div class="panel-head"><h2>当前容量的策略表</h2><span>测试集观测增量</span></div>
+                <div class="panel-head"><h2>当前容量的策略表</h2><span>测试集观测增量与 95% CI</span></div>
                 <div class="table-scroll" id="reviewPolicyTable"></div>
               </section>
             </div>
+            <section class="panel diff-panel" id="modelDiffPanel"></section>
             <section class="panel validation-panel" id="validationPanel"></section>
             <details class="panel audience-details" id="audiencePanel">
               <summary>十分位与匿名特征区间（探索性证据）</summary>

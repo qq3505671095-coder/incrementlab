@@ -1,11 +1,13 @@
 import json
+import re
 import unittest
 from pathlib import Path
+from statistics import NormalDist
 
 import numpy as np
 
 from incrementlab.design import holdout_pool_size, two_proportion_sample_size
-from incrementlab.uplift import _qini, _topk_uplift
+from incrementlab.uplift import _bootstrap_topk_and_diffs, _qini, _topk_uplift
 
 ROOT = Path(__file__).resolve().parent.parent
 PROCESSED = ROOT / "data" / "processed"
@@ -53,6 +55,43 @@ class ValidationDesignTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             holdout_pool_size(0, 0.1)
 
+    def test_js_z_table_matches_design_py(self):
+        js = (ROOT / "docs" / "assets" / "lab.js").read_text(encoding="utf-8")
+        normal = NormalDist()
+        m_alpha = re.search(r"const Z_ALPHA = (\{[^}]+\});", js)
+        m_power = re.search(r"const Z_POWER = (\{[^}]+\});", js)
+        self.assertIsNotNone(m_alpha)
+        self.assertIsNotNone(m_power)
+        z_alpha = json.loads(m_alpha.group(1))
+        z_power = json.loads(m_power.group(1))
+        for k, v in z_alpha.items():
+            self.assertAlmostEqual(float(v), normal.inv_cdf(1 - float(k) / 2), places=12)
+        for k, v in z_power.items():
+            self.assertAlmostEqual(float(v), normal.inv_cdf(float(k)), places=12)
+
+    def test_bootstrap_topk_and_diffs(self):
+        rng = np.random.default_rng(7)
+        n = 400
+        w = rng.integers(0, 2, size=n)
+        y = rng.binomial(1, np.where(w == 1, 0.25, 0.10), size=n)
+        scores = {
+            "response": rng.normal(size=n),
+            "t_learner": rng.normal(size=n),
+            "x_learner": rng.normal(size=n),
+        }
+        res = _bootstrap_topk_and_diffs(scores, w, y, [0.25, 0.50], n_boot=80, seed=42)
+        self.assertEqual(res["n_boot"], 80)
+        self.assertEqual(len(res["diffs"]), 2 * 3)
+        for k_key, models in res["by_k"].items():
+            for name, entry in models.items():
+                self.assertLessEqual(entry["ci_low"], entry["ci_high"])
+                self.assertGreaterEqual(entry["se"], 0.0)
+        for d in res["diffs"]:
+            a = res["by_k"][f"{d['k']:.2f}"][d["model_a"]]["uplift"]
+            b = res["by_k"][f"{d['k']:.2f}"][d["model_b"]]["uplift"]
+            self.assertAlmostEqual(d["diff"], a - b, places=5)
+            self.assertEqual(d["crosses_zero"], d["ci_low"] <= 0 <= d["ci_high"])
+
 
 @unittest.skipUnless((PROCESSED / "uplift_conversion.json").exists(), "model outputs not built")
 class IncrementLabDataTests(unittest.TestCase):
@@ -76,10 +115,10 @@ class IncrementLabDataTests(unittest.TestCase):
         self.assertEqual(self.visit["n"]["train"] + self.visit["n"]["valid"] + self.visit["n"]["test"], 13979592)
         html = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
         js = (ROOT / "docs" / "assets" / "lab.js").read_text(encoding="utf-8")
-        for text in ["增量实验台", "评审台", "实验体检", "预算压力", "方法与数据", "strategyList", "reviewQini", "validationPanel", "assets/lab.css"]:
+        for text in ["增量实验台", "评审台", "实验体检", "预算压力", "方法与数据", "strategyList", "reviewQini", "validationPanel", "scenarioBar", "modelDiffPanel", "copyShareLinkBtn", "saveScenarioBtn", "assets/lab.css"]:
             self.assertIn(text, html)
         self.assertIn("assets/lab.js", html)
-        for text in ["renderReview", "renderStrategyList", "renderEvidence", "renderHealth", "renderBudget", "renderValidationPanel", "qiniSVG", "memoMarkdown", "computeValidation"]:
+        for text in ["renderReview", "renderStrategyList", "renderEvidence", "renderModelDiffPanel", "renderScenarioBar", "renderHealth", "renderBudget", "renderValidationPanel", "qiniSVG", "memoMarkdown", "computeValidation", "buildShareHash"]:
             self.assertIn(text, js)
         self.assertNotIn("政策", html)
         self.assertNotIn("政策", js)
@@ -106,6 +145,17 @@ class IncrementLabDataTests(unittest.TestCase):
         self.assertGreater(top05["uplift"], v["test_ate"] * 3)
         self.assertEqual(len(v["budget"]), 49)
         self.assertEqual(len(v["budget_response"]), 49)
+        self.assertIn("policy_ci", v)
+        self.assertEqual(v["policy_ci"]["n_boot"], 500)
+        self.assertEqual(len(v["policy_ci"]["diffs"]), 6 * 3)
+        top05_ci = next(r for r in v["policy"] if r["model"] == "x_learner" and abs(r["k"] - 0.05) < 1e-9)
+        self.assertIsNotNone(top05_ci.get("ci_low"))
+        self.assertLess(top05_ci["ci_low"], top05_ci["uplift"])
+        self.assertGreater(top05_ci["ci_high"], top05_ci["uplift"])
+        d10 = next(d for d in v["policy_ci"]["diffs"] if abs(d["k"] - 0.10) < 1e-9 and d["model_a"] == "x_learner" and d["model_b"] == "response")
+        self.assertGreater(d10["diff"], 0)
+        self.assertGreater(d10["ci_low"], 0)
+        self.assertFalse(d10["crosses_zero"])
         # Top-5% Qini should match the top-5% policy table (treated-equivalent uplift)
         q0 = v["qini"]["x_learner"]["per100k"][0]
         self.assertAlmostEqual(q0 / 1000, top05["uplift"] * 100, delta=0.25)

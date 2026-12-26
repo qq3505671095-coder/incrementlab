@@ -55,6 +55,108 @@ def _topk_uplift(score, treatment, outcome, k):
     return float(at - ac)
 
 
+def _bootstrap_topk_and_diffs(scores, W, y, k_grid, n_boot=500, seed=42):
+    """Fixed-ranking paired bootstrap (Poisson(1) weights) for test-set top-K uplift and model differences.
+
+    Conditions on the trained model scores and resamples test-set users with replacement,
+    preserving cross-model pairing on shared users while staying fast on millions of rows.
+    """
+    names = ["response", "t_learner", "x_learner"]
+    pairs = [("x_learner", "response"), ("x_learner", "t_learner"), ("t_learner", "response")]
+    n = len(y)
+    w_f = W.astype(np.float64)
+    y_f = y.astype(np.float64)
+    orders = {name: np.argsort(-scores[name], kind="mergesort") for name in names}
+    rng = np.random.default_rng(seed)
+
+    ci_by_k = {}
+    diff_rows = []
+    for k in k_grid:
+        m = max(1, int(round(n * k)))
+        masks = {}
+        union = np.zeros(n, dtype=bool)
+        for name in names:
+            mask = np.zeros(n, dtype=bool)
+            mask[orders[name][:m]] = True
+            masks[name] = mask
+            union |= mask
+        idx = np.flatnonzero(union)
+        wt = w_f[idx]
+        wc = 1.0 - wt
+        yi = y_f[idx]
+        # 4 columns per model: [m*w*y, m*w, m*(1-w)*y, m*(1-w)]
+        mat = np.zeros((len(idx), len(names) * 4), dtype=np.float64)
+        point = {}
+        anal_se = {}
+        for j, name in enumerate(names):
+            mi = masks[name][idx].astype(np.float64)
+            mt = mi * wt
+            mc = mi * wc
+            mat[:, 4 * j] = mt * yi
+            mat[:, 4 * j + 1] = mt
+            mat[:, 4 * j + 2] = mc * yi
+            mat[:, 4 * j + 3] = mc
+            nt, nc = mt.sum(), mc.sum()
+            at = float((mt * yi).sum() / nt) if nt > 0 else float("nan")
+            ac = float((mc * yi).sum() / nc) if nc > 0 else float("nan")
+            point[name] = at - ac
+            anal_se[name] = float(np.sqrt(at * (1 - at) / nt + ac * (1 - ac) / nc)) if (nt > 0 and nc > 0) else float("nan")
+
+        boot_vals = np.zeros((n_boot, len(names)), dtype=np.float64)
+        batch = 25 if len(idx) > 400_000 else 50
+        pos = 0
+        while pos < n_boot:
+            b = min(batch, n_boot - pos)
+            weights = rng.poisson(1.0, size=(b, len(idx))).astype(np.float64)
+            sums = weights @ mat
+            for j in range(len(names)):
+                st = np.maximum(sums[:, 4 * j + 1], 1e-12)
+                sc = np.maximum(sums[:, 4 * j + 3], 1e-12)
+                boot_vals[pos : pos + b, j] = sums[:, 4 * j] / st - sums[:, 4 * j + 2] / sc
+            pos += b
+
+        k_key = f"{k:.2f}"
+        ci_by_k[k_key] = {}
+        for j, name in enumerate(names):
+            arr = boot_vals[:, j]
+            lo, hi = np.percentile(arr, [2.5, 97.5])
+            est = float(point[name])
+            rel_w = float((hi - lo) / abs(est)) if abs(est) > 1e-9 else None
+            ci_by_k[k_key][name] = {
+                "uplift": round(est, 6),
+                "se": round(float(arr.std(ddof=1)), 6),
+                "analytic_se": round(anal_se[name], 6),
+                "ci_low": round(float(lo), 6),
+                "ci_high": round(float(hi), 6),
+                "rel_ci_width": round(rel_w, 3) if rel_w is not None else None,
+            }
+        idx_map = {name: j for j, name in enumerate(names)}
+        for a, b_name in pairs:
+            diffs = boot_vals[:, idx_map[a]] - boot_vals[:, idx_map[b_name]]
+            lo, hi = np.percentile(diffs, [2.5, 97.5])
+            est = float(point[a] - point[b_name])
+            diff_rows.append(
+                {
+                    "k": float(k),
+                    "model_a": a,
+                    "model_b": b_name,
+                    "diff": round(est, 6),
+                    "se": round(float(diffs.std(ddof=1)), 6),
+                    "ci_low": round(float(lo), 6),
+                    "ci_high": round(float(hi), 6),
+                    "prob_positive": round(float((diffs > 0).mean()), 3),
+                    "crosses_zero": bool(lo <= 0 <= hi),
+                }
+            )
+    return {
+        "method": f"fixed-ranking paired bootstrap (Poisson(1), B={n_boot}, seed={seed}) on test split; conditions on trained model scores",
+        "n_boot": int(n_boot),
+        "seed": int(seed),
+        "by_k": ci_by_k,
+        "diffs": diff_rows,
+    }
+
+
 def _train_binary(X, y, Xv, yv, seed=42, n_jobs=-1, n_estimators=800, lr=0.06):
     model = lgb.LGBMClassifier(
         objective="binary",
@@ -294,6 +396,31 @@ def run_uplift(outcome="visit", n_jobs=-1, seed=42):
         q = _qini(s, w_te, y_te, grid)
         qini_curves[k] = {kk: [round(float(x), 4) if kk != "inc" else round(float(x), 1) for x in vv] for kk, vv in q.items()}
     policy = _policy_table(scores_te, w_te, y_te, cfg["k_grid"], ate)
+    print(f"computing paired bootstrap CIs (B=500) for {outcome} ...", flush=True)
+    policy_ci = _bootstrap_topk_and_diffs(scores_te, w_te, y_te, cfg["k_grid"], n_boot=500, seed=seed)
+    for row in policy:
+        if row["model"] == "random":
+            se_r = float(np.sqrt(at_t.mean() * (1 - at_t.mean()) / len(at_t) + at_c.mean() * (1 - at_c.mean()) / len(at_c)))
+            row["se"] = round(se_r, 6)
+            row["ci_low"] = round(float(ate - 1.96 * se_r), 6)
+            row["ci_high"] = round(float(ate + 1.96 * se_r), 6)
+            row["rel_ci_width"] = round(float((2 * 1.96 * se_r) / abs(ate)), 3) if abs(ate) > 1e-9 else None
+            continue
+        k_key = f"{row['k']:.2f}"
+        ci_entry = policy_ci["by_k"].get(k_key, {}).get(row["model"])
+        if ci_entry:
+            row["se"] = ci_entry["se"]
+            row["ci_low"] = ci_entry["ci_low"]
+            row["ci_high"] = ci_entry["ci_high"]
+            row["rel_ci_width"] = ci_entry["rel_ci_width"]
+    np.savez_compressed(
+        INTERIM / f"test_scores_{outcome}.npz",
+        response=score_response_te.astype(np.float32),
+        t_learner=score_t_te.astype(np.float32),
+        x_learner=score_x_te.astype(np.float32),
+        w=w_te,
+        y=y_te,
+    )
     dec = _deciles(scores_te[best], w_te, y_te)
     seg = _segments(scores_te[best], X_te, w_te, y_te)
     top_segments = seg.sort_values("uplift", ascending=False).head(10).round(5).to_dict(orient="records")
@@ -321,6 +448,7 @@ def run_uplift(outcome="visit", n_jobs=-1, seed=42):
         "policy_valid": policy_valid,
         "qini": qini_curves,
         "policy": policy,
+        "policy_ci": policy_ci,
         "deciles": dec,
         "segments_top": top_segments,
         "segments_bottom": bottom_segments,

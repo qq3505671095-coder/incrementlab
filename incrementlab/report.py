@@ -56,6 +56,19 @@ def build_report_and_site():
     n_test = visit["n"]["test"]
     auuc_norm = {k: round(v / n_test * 100000, 1) for k, v in visit["auuc_test"].items()}
     random_auuc = round(0.5 * visit["test_ate"] * 100000, 1)
+    def write_ci(k, model):
+        entry = visit.get("policy_ci", {}).get("by_k", {}).get(f"{k:.2f}", {}).get(model)
+        return entry
+    x05_ci = write_ci(0.05, best)
+    x10_ci = write_ci(0.10, best)
+    diff_x_resp10 = next(
+        (d for d in visit.get("policy_ci", {}).get("diffs", []) if abs(d["k"] - 0.10) < 1e-9 and d["model_a"] == best and d["model_b"] == "response"),
+        None,
+    )
+    diff_x_resp05 = next(
+        (d for d in visit.get("policy_ci", {}).get("diffs", []) if abs(d["k"] - 0.05) < 1e-9 and d["model_a"] == best and d["model_b"] == "response"),
+        None,
+    )
     seg_top = visit["segments_top"][:3]
     seg_bottom = visit["segments_bottom"][:3]
     dec = visit["deciles"]
@@ -78,8 +91,12 @@ def build_report_and_site():
             "unit": "top-5% 访问增量点估计",
             "title": "小容量头部排序提高了点估计增量",
             "body": (
-                f"按验证集 top-K 运营口径选出 {MODEL_CN[best]}：在未见测试集上，top-5% 的观测增量为 {_pp(top05['uplift'], 2)}（随机 {_pp(rand05['uplift'], 2)}，约 {top05['uplift']/rand05['uplift']:.1f}×）；"
-                f"top-10% 为 {_pp(top10['uplift'], 2)}，top-20% 为 {_pp(top20['uplift'], 2)}。这些是容量约束下的测试集点估计；没有计算模型差值或 top-K 的置信区间，需要独立流量复测。"
+                f"按验证集 top-K 运营口径选出 {MODEL_CN[best]}：在未见测试集上，top-5% 的观测增量为 {_pp(top05['uplift'], 2)}"
+                + (f"（95% CI [{_pp(x05_ci['ci_low'], 2)}, {_pp(x05_ci['ci_high'], 2)}]）" if x05_ci else "")
+                + f"（随机 {_pp(rand05['uplift'], 2)}，约 {top05['uplift']/rand05['uplift']:.1f}×）；"
+                f"top-10% 为 {_pp(top10['uplift'], 2)}"
+                + (f"（95% CI [{_pp(x10_ci['ci_low'], 2)}, {_pp(x10_ci['ci_high'], 2)}]）" if x10_ci else "")
+                + f"，top-20% 为 {_pp(top20['uplift'], 2)}。CI 为固定排序配对 bootstrap（B={visit.get('policy_ci', {}).get('n_boot', 0)}），反映给定训练得分下的测试集抽样误差，不含重训方差。"
             ),
         },
         {
@@ -89,7 +106,8 @@ def build_report_and_site():
             "title": "谁更可能访问，不等于谁更该被处理分配",
             "body": (
                 f"只按“谁会访问”的响应模型排序，top-10% 增量 {_pp(resp10['uplift'], 2)}；用 Uplift 的 {MODEL_CN[best]} 则是 {_pp(x10['uplift'], 2)}。"
-                f"整体 AUUC 反而更偏爱响应模型（{auuc_norm['response']:.0f} vs {auuc_norm['x_learner']:.0f}，每 10 万样本）。这 1.20pp 差值只是测试集候选策略点估计，项目没有模型差值 CI，不能表述为已显著确认。"
+                + (f"配对 bootstrap 95% 差值为 {_pp(diff_x_resp10['diff'], 2)}（[{_pp(diff_x_resp10['ci_low'], 2)}, {_pp(diff_x_resp10['ci_high'], 2)}]），在给定当前模型得分的测试集内不跨 0；" if diff_x_resp10 else "")
+                + f"但整体 AUUC 反而更偏爱响应模型（{auuc_norm['response']:.0f} vs {auuc_norm['x_learner']:.0f}，每 10 万样本）。小容量与全量积分的排序口径冲突依然存在，且不含重训方差，仍需独立实验复测。"
             ),
         },
         {
@@ -149,8 +167,8 @@ def build_report_and_site():
             "uplift": "个体 uplift 估计：同一单元在“进入处理分配”与“留在对照分配”两个潜在条件下的结果率之差。增量 ≠ 响应概率，也不等同于实际曝光效应。",
             "topk": "把所有测试用户按得分排序并取前 K%：观测 uplift = 该子集处理分配组结果率 − 对照组结果率；per100k 是处理等价的策略结果尺度，把选中组增量按处理人数标准化到 10 万，不含成本/价值，也不表示全员实际曝光。",
             "qini": "Qini 曲线：按得分累计的增量结果；AUUC 为曲线下面积（这里按每 10 万样本标准化）。整体 AUUC 与 top-K 运营值可能选出不同模型。",
-            "selection": "模型选择使用验证集的 top 5%/10%/15%/20%/30% 平均 uplift（对齐运营容量），测试集只用于最终报告；随机切分按 70/15/15，固定种子。top-K 结果是点估计，项目没有计算模型差值 CI，需独立实验复测。",
-            "conversion": "conversion 为稀疏次要结果（约 0.2–0.3%），单独建模。ATE 的绝对 CI 宽度约 0.035pp，小于 visit 的 0.148pp，但相对事件率和效应量的不确定性更大，解释需谨慎。",
+            "selection": "模型选择使用验证集的 top 5%/10%/15%/20%/30% 平均 uplift（对齐运营容量），测试集只用于最终报告与固定排序配对 bootstrap 95% CI（Poisson(1)，B=500）；随机切分按 70/15/15，固定种子。CI 仅衡量给定训练得分下的测试抽样误差，不含重训方差，仍需独立实验复测。",
+            "conversion": "conversion 为稀疏次要结果（约 0.2–0.3%），单独建模。ATE 的绝对 CI 宽度约 0.035pp，小于 visit 的 0.148pp，但相对事件率与相对 CI 宽度显著大于 visit（如 top-10% 相对 CI 宽度 48% 对 17%），解释需谨慎。",
             "policyResult": "策略结果（Policy result）是给定容量 K 下选中子集的结果增量（top-K uplift / per100k），只描述容量约束内的观测结果，不含成本或价值假设。",
             "netPolicyValue": "情景净价值（Net policy value）是在实验台示意假设下，用策略结果乘以每次结果价值、再减去目标人数乘单次触达成本得到的情景净价值；它不是观察到的商业结果或利润。",
         },
@@ -197,15 +215,18 @@ def build_report_and_site():
         f"因此选择 **{MODEL_CN[best]}** 作为当前容量口径下的候选主模型。\n\n"
         f"- **一个值得讲的现象**：按整体 AUUC（每 10 万样本）比较，响应模型 {auuc_norm['response']} 反而高于 X-learner {auuc_norm['x_learner']}（随机基准约 {random_auuc}）。"
         "原因是整体 AUUC 会把“全量排序”都算进去，而运营只关心 top-K 这一段；在 top-10%，X-learner 的观测增量点估计是 " + _pp(x10["uplift"], 2) + "，响应模型是 " + _pp(resp10["uplift"], 2) + "。"
-        "两者差值没有置信区间，不能称为已显著确认；模型选择必须和预算容量对齐，并经独立实验复测。\n"
+        f"两者差值在测试集固定排序配对 bootstrap 下为 {_pp(diff_x_resp10['diff'], 2)}（95% CI [{_pp(diff_x_resp10['ci_low'], 2)}, {_pp(diff_x_resp10['ci_high'], 2)}]），不含重训方差；模型选择必须和预算容量对齐，并经独立实验复测。\n"
+        if diff_x_resp10
+        else "两者差值未提供 CI；模型选择必须和预算容量对齐，并经独立实验复测。\n"
     )
-    lines.append("| top-K | 模型 | 观测 uplift | 每 10 万目标增量 | 相对随机 |\n|---|---|---:|---:|---:|")
+    lines.append("| top-K | 模型 | 观测 uplift | 95% CI | 每 10 万目标增量 | 相对随机 |\n|---|---|---:|---:|---:|---:|")
     for k in [0.05, 0.10, 0.20, 0.30]:
         for m in [best, "response", "t_learner", "random"]:
             r = _policy_row(visit, k, m)
             if r is None or r["uplift"] is None:
                 continue
-            lines.append(f"| top-{int(k*100)}% | {MODEL_CN[m]} | {_pp(r['uplift'], 2)} | {r['per100k']:,.0f} | {r['uplift']/visit['test_ate']:.1f}× |")
+            ci = f"[{_pp(r['ci_low'], 2)}, {_pp(r['ci_high'], 2)}]" if r.get("ci_low") is not None else "—"
+            lines.append(f"| top-{int(k*100)}% | {MODEL_CN[m]} | {_pp(r['uplift'], 2)} | {ci} | {r['per100k']:,.0f} | {r['uplift']/visit['test_ate']:.1f}× |")
     lines.append("")
     lines.append("## 4. 候选策略与预算情景\n")
     lines.append(
@@ -239,7 +260,7 @@ def build_report_and_site():
     lines.append(
         "1. Criteo 特征是匿名数值，无法解释成具体人群标签（如年龄/消费力）；分群只能写成特征区间，不能包装成业务人群画像。\n"
         "2. 85% 处理比例是数据采集设计；真实投放中若预算/触达能力不同，最优阈值会变化，实验台的 K 应视为容量输入。\n"
-        "3. 测试集 top-K uplift 是同一批数据上的候选策略点估计；项目没有计算 top-K 或模型差值 CI（十分位有 CI）。6.21pp 与 5.01pp 的差不能称为显著，需独立实验复测。\n"
+        "3. 测试集 top-K 的 95% CI 与模型差值 CI 采用固定排序配对 bootstrap（Poisson(1)，B=500），条件于已训练模型得分，只反映测试集抽样误差、不含重训方差；且 top-5%/10% 与 top-15%–30%、整体 AUUC 对候选模型的排序相反，需独立实验复测。\n"
         "4. Uplift 模型估计的是条件平均处理效应（CATE），依赖模型正确设定；随机化只保证总体 ATE 的无偏识别。\n"
         "5. 数据来自单一广告平台与历史时段，外部效度有限；conversion 稀有，结论以 visit 为主。\n"
     )
@@ -268,9 +289,9 @@ def build_report_and_site():
     )
     readme.append("## 结论\n")
     readme.append(f"- **随机实验**：主 estimand 是 treatment 分配效应。测试集 visit 结果率 {_pct(ate_v['treated_rate'])} vs {_pct(ate_v['control_rate'])}，ATE **+{_pp(ate_v['ate'])}**（95% CI [{_pp(ate_v['ci_low'])}, {_pp(ate_v['ci_high'])}]，相对 +{_pct(ate_v['relative_lift'], 1)}）；12 个特征最大 |SMD| = {stats['max_abs_smd']:.3f}。`exposure` 仅记录实际曝光。\n")
-    readme.append(f"- **模型选择**：按验证集 top 5–30% 平均访问 uplift 的点估计选出 **{MODEL_CN[best]}**（{_pp(visit['policy_valid'][best]['avg_5_30'])}，响应模型 {_pp(visit['policy_valid']['response']['avg_5_30'])}，T-learner {_pp(visit['policy_valid']['t_learner']['avg_5_30'])}）；这是候选模型选择，不是模型差值已经显著。\n")
-    readme.append(f"- **Top-K 策略结果**：测试集上 top-5% 观测 uplift 点估计 **{_pp(top05['uplift'], 2)}**（随机 {_pp(rand05['uplift'], 2)}，约 {top05['uplift']/rand05['uplift']:.1f}×）；top-10% {_pp(top10['uplift'], 2)}；top-20% {_pp(top20['uplift'], 2)}。项目没有 top-K 或模型差值 CI，需独立实验复测。\n")
-    readme.append(f"- **口径冲突**：整体 AUUC（每 10 万样本）响应模型 {auuc_norm['response']} 高于 X-learner {auuc_norm['x_learner']}；但 top-10% 访问 uplift 点估计中 X-learner 为 {_pp(x10['uplift'], 2)}、响应模型为 {_pp(resp10['uplift'], 2)}。这是候选策略点估计差，不能称为显著确认。\n")
+    readme.append(f"- **模型选择**：按验证集 top 5–30% 平均访问 uplift 的点估计选出 **{MODEL_CN[best]}**（{_pp(visit['policy_valid'][best]['avg_5_30'])}，响应模型 {_pp(visit['policy_valid']['response']['avg_5_30'])}，T-learner {_pp(visit['policy_valid']['t_learner']['avg_5_30'])}）；测试集固定排序配对 bootstrap（B={visit.get('policy_ci', {}).get('n_boot', 0)}）在 top-5%/10% 上支持 X-learner 优于响应模型，但 top-15%–30% 与整体 AUUC 的差值为 0 或偏向响应模型，且不含重训方差。\n")
+    readme.append(f"- **Top-K 策略结果**：测试集上 top-5% 观测 uplift **{_pp(top05['uplift'], 2)}**" + (f"（95% CI [{_pp(x05_ci['ci_low'], 2)}, {_pp(x05_ci['ci_high'], 2)}]）" if x05_ci else "") + f"，随机 {_pp(rand05['uplift'], 2)}（约 {top05['uplift']/rand05['uplift']:.1f}×）；top-10% {_pp(top10['uplift'], 2)}" + (f"（95% CI [{_pp(x10_ci['ci_low'], 2)}, {_pp(x10_ci['ci_high'], 2)}]）" if x10_ci else "") + f"；top-20% {_pp(top20['uplift'], 2)}。\n")
+    readme.append(f"- **口径冲突**：整体 AUUC（每 10 万样本）响应模型 {auuc_norm['response']} 高于 X-learner {auuc_norm['x_learner']}；但 top-10% 访问 uplift 中 X-learner 为 {_pp(x10['uplift'], 2)}、响应模型为 {_pp(resp10['uplift'], 2)}" + (f"（配对 bootstrap 差值 {_pp(diff_x_resp10['diff'], 2)}，95% CI [{_pp(diff_x_resp10['ci_low'], 2)}, {_pp(diff_x_resp10['ci_high'], 2)}]）" if diff_x_resp10 else "") + "；该区间不含重训方差，仍建议独立实验复测。\n")
     readme.append(f"- **次要结果 conversion**：发生率仅约 0.2%–0.3%，单独建模；ATE +{_pp(ate_c['ate'])}，95% CI [{_pp(ate_c['ci_low'])}, {_pp(ate_c['ci_high'])}]。其绝对 CI 宽 {_pp(ate_c['ci_high'] - ate_c['ci_low'], 3)}，窄于 visit 的 {_pp(ate_v['ci_high'] - ate_v['ci_low'], 3)}，但正例稀疏、相对不确定性更大。\n")
     readme.append(f"- **探索性区间**：最高增量特征区间（{seg_top[0]['feature']} Q1）观测 uplift {_pp(seg_top[0]['uplift'], 2)}，最低区间（{seg_bottom[0]['feature']} Q{seg_bottom[0]['bin']}）仅 {_pp(seg_bottom[0]['uplift'], 2)}；它们只是下一轮假设，不是部署人群规则。\n")
     readme.append("![IncrementLab 增量实验台截图](docs/screenshot.png)\n")
@@ -283,7 +304,7 @@ def build_report_and_site():
     )
     readme.append("## 这是什么 / 不是什么\n")
     readme.append(
-        "- **是**：一个固定数据版本、可复现的因果建模与有限容量策略评估项目，展示实验体检、ATE/CATE、Qini/AUUC、top-K；ATE 与十分位提供区间，top-K 为点估计。\n"
+        "- **是**：一个固定数据版本、可复现的因果建模与有限容量策略评估项目，展示实验体检、ATE/CATE、Qini/AUUC、top-K；ATE、十分位与 top-K 策略均提供 95% 区间（top-K 与模型差值 CI 为固定排序配对 bootstrap）。\n"
         "- **不是**：企业投放系统、可部署人群包、真实成本收益测算或独立线上验证。没有企业采用记录，也不承诺利润。\n"
         "- **为什么主结论只看 top-K**：整体 AUUC 对全量排序积分，而运营容量通常只使用头部区间；两者冲突本身就是项目最重要的模型选择判断，见 [ADR 0001](docs/adr/0001-select-by-top-k-policy-value.md)。\n"
     )
@@ -294,7 +315,7 @@ def build_report_and_site():
         "- 不能把匿名 `f0–f11` 特征区间直接翻译成年龄、消费力等人群标签，也不能把示意成本算出的金额当作商业收益。\n"
         "- 按 `treatment` 估计的是进入处理分配的效应；`exposure` 记录实际曝光，两者不应混写。\n"
         "- **策略结果 ≠ 情景净价值**：策略结果是容量下的结果增量；情景净价值才再乘结果价值并减去触达成本，只在示意假设下成立。\n"
-        "- top-K uplift 是测试集点估计；没有计算 top-K 或模型差值 CI（十分位有 CI），不能称 6.21pp 对 5.01pp 已显著；需独立流量或线上实验复核。\n"
+        "- top-K 与模型配对差值 CI 采用固定排序配对 bootstrap（Poisson(1)，B=500），不含重训方差；且 top-5%/10% 与 top-15%–30% 排序反向，仍需独立流量或线上实验复核。\n"
     )
     readme.append("## 快速开始\n")
     readme.append(

@@ -17,3 +17,7 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Rebuild report and site data from committed results
         run: python -m incrementlab report
+      - name: Verify generated artifacts match committed outputs
+        run: |
+          git diff --stat
+          git diff --exit-code -- README.md reports docs/data
