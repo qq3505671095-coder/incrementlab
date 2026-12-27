@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import json
-import time
 
+from .capacity import capacity_report
 from .config import DOCS, PROCESSED, REPORTS, ROOT, load_config
 
 MODEL_CN = {"response": "响应模型", "t_learner": "T-learner", "x_learner": "X-learner", "random": "随机投放"}
@@ -34,6 +34,10 @@ def build_report_and_site():
     stats = _load("experiment_stats.json")
     visit = _load("uplift_visit.json")
     conv = _load("uplift_conversion.json")
+    for result in (visit, conv):
+        counts = _load(f"capacity_{result['outcome']}.json")
+        result["capacity"] = capacity_report(counts, result, cfg["k_grid"])
+    marginal = visit["capacity"]["bands"][visit["best_model"]][2]
     data_dir = DOCS / "data"
     data_dir.mkdir(parents=True, exist_ok=True)
     REPORTS.mkdir(parents=True, exist_ok=True)
@@ -124,7 +128,7 @@ def build_report_and_site():
     ]
 
     meta = {
-        "generatedAt": time.strftime("%Y-%m-%d", time.localtime()),
+        "generatedAt": cfg["report_version_date"],
         "title": "IncrementLab · 增量实验台",
         "stats": {
             "n": stats["n_total"],
@@ -177,6 +181,10 @@ def build_report_and_site():
     def write(name, obj):
         (data_dir / name).write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
+    meta["method"]["marginal"] = (
+        "固定测试集排名，分别统计相邻容量之间新增人群的处理组与对照组事件率。"
+        "95% 区间采用 Newcombe–Wilson 法，逐段计算，未做多重比较校正。"
+    )
     write("meta.json", meta)
     write("experiment.json", stats)
     write("visit.json", visit)
@@ -185,7 +193,7 @@ def build_report_and_site():
     # ---------------- Chinese report ----------------
     lines = []
     lines.append("# IncrementLab：随机实验下的 top-K 策略评估\n")
-    lines.append(f"生成日期：{meta['generatedAt']} · 在线项目：https://qq3505671095-coder.github.io/incrementlab/\n")
+    lines.append(f"报告版本日期 {meta['generatedAt']} · 在线项目：https://qq3505671095-coder.github.io/incrementlab/\n")
     lines.append("## 一页摘要\n")
     for h in highlights:
         lines.append(f"- **{h['title']}**：{h['body']}")
@@ -213,7 +221,7 @@ def build_report_and_site():
         f"验证集上的运营口径（top 5%/10%/15%/20%/30% 平均 uplift）：X-learner {_pp(visit['policy_valid']['x_learner']['avg_5_30'])}, "
         f"T-learner {_pp(visit['policy_valid']['t_learner']['avg_5_30'])}, 响应模型 {_pp(visit['policy_valid']['response']['avg_5_30'])}；"
         f"因此选择 **{MODEL_CN[best]}** 作为当前容量口径下的候选主模型。\n\n"
-        f"- **一个值得讲的现象**：按整体 AUUC（每 10 万样本）比较，响应模型 {auuc_norm['response']} 反而高于 X-learner {auuc_norm['x_learner']}（随机基准约 {random_auuc}）。"
+        f"- **不同排序指标的选择**：按整体 AUUC（每 10 万样本）比较，响应模型 {auuc_norm['response']} 反而高于 X-learner {auuc_norm['x_learner']}（随机基准约 {random_auuc}）。"
         "原因是整体 AUUC 会把“全量排序”都算进去，而运营只关心 top-K 这一段；在 top-10%，X-learner 的观测增量点估计是 " + _pp(x10["uplift"], 2) + "，响应模型是 " + _pp(resp10["uplift"], 2) + "。"
         f"两者差值在测试集固定排序配对 bootstrap 下为 {_pp(diff_x_resp10['diff'], 2)}（95% CI [{_pp(diff_x_resp10['ci_low'], 2)}, {_pp(diff_x_resp10['ci_high'], 2)}]），不含重训方差；模型选择必须和预算容量对齐，并经独立实验复测。\n"
         if diff_x_resp10
@@ -229,6 +237,22 @@ def build_report_and_site():
             lines.append(f"| top-{int(k*100)}% | {MODEL_CN[m]} | {_pp(r['uplift'], 2)} | {ci} | {r['per100k']:,.0f} | {r['uplift']/visit['test_ate']:.1f}× |")
     lines.append("")
     lines.append("## 4. 候选策略与预算情景\n")
+    lines.append("### 扩大覆盖时新增的人群\n")
+    lines.append(
+        f"按 {MODEL_CN[best]} 给测试集统一排序。前 10% 的整组访问增量为 {_pp(top10['uplift'])}，"
+        f"继续扩大至 15% 时，新纳入的 {marginal['n']:,} 人中，访问率差为 {_pp(marginal['uplift'])}。"
+        "以下只统计每段新纳入的实验单元，处理与对照分别计算分母。各段使用 Newcombe–Wilson 95% 区间，未做多重比较校正，也未反映重训方差。\n"
+    )
+    lines.append("| 得分排名段 | 新纳入人数 | 处理组访问 / 人数 | 对照组访问 / 人数 | 访问率差 | 95% 区间 |\n|---|---:|---:|---:|---:|---|")
+    for b in visit["capacity"]["bands"][best]:
+        lines.append(
+            f"| {b['from_pct']}%–{b['to_pct']}% | {b['n']:,} | {b['treated_events']:,} / {b['treated_n']:,} "
+            f"| {b['control_events']:,} / {b['control_n']:,} | {_pp(b['uplift'])} "
+            f"| {_pp(b['ci_low'])} 至 {_pp(b['ci_high'])} |"
+        )
+    lines.append("\n若一次触达成本为 0.5 元、一次访问价值为 20 元，则成本门槛为 2.50 个百分点。"
+                 "此情景下可优先复测区间跨越门槛的分段。实际成本与价值需要另行验证。\n")
+    lines.append("### 其他分组与预算示例\n")
     lines.append(
         f"- **十分位**：在实验组/对照组内分别按预测分排序合成十分位后，第 1 组（最高增量）观测 uplift {_pp(dec[0]['uplift'], 2)}（95% CI [{_pp(dec[0]['ci_low'], 2)}, {_pp(dec[0]['ci_high'], 2)}]），"
         f"第 10 组仅 {_pp(dec[-1]['uplift'], 2)}（95% CI [{_pp(dec[-1]['ci_low'], 2)}, {_pp(dec[-1]['ci_high'], 2)}]）。"
@@ -273,11 +297,19 @@ def build_report_and_site():
     readme.append("> 用 Criteo 随机实验，检查分组、比较 Uplift 模型、观察 top-K 策略，并在示意成本/价值下模拟预算情景。\n")
     readme.append("- 在线工具：https://qq3505671095-coder.github.io/incrementlab/")
     readme.append("- 术语与边界：[GLOSSARY.md](GLOSSARY.md)\n")
+    readme.append("## 从覆盖 10% 到 15%，新增人群表现如何？\n")
+    readme.append(
+        f"按 {MODEL_CN[best]} 的访问得分排序，前 10% 的整组观测增量为 **{_pp(top10['uplift'])}**。"
+        f"将覆盖比例扩大至 15% 新纳入 {marginal['n']:,} 人，这一段的观测增量为 **{_pp(marginal['uplift'])}**"
+        f"（95% 区间 {_pp(marginal['ci_low'])} 至 {_pp(marginal['ci_high'])}）。"
+        "评审台按固定排名取互不重叠的区间，展示每段的事件数、分母和示意成本门槛。"
+        "这是一项测试集探索，独立复测后才能据此决定扩量。\n"
+    )
     readme.append("## 工具做什么\n")
     readme.append(
-        "- **评审台**：顶部常驻结果口径（visit / conversion）、触达容量（5%–50%）与口径视角（默认 top-K 验证口径，可切整体 AUUC 视角）；左侧列响应模型 / T-learner / X-learner 三个候选策略及关键读数，右侧展示所选策略在容量内的证据（Qini、top-K 表、十分位与匿名特征区间）。\n"
+        "- **评审台**按验证集前 5%–30% 的平均增量选模，也可切换到整体 AUUC。选中策略后，点击分段区间可查看新增人群的两组事件数、分母与成本门槛，或下载分段 CSV。\n"
         "- **实验体检**：随机实验体检（样本量、85/15 分配、12 特征最大 |SMD|）、visit 与 conversion 的 ATE 及 95% CI。\n"
-        "- **预算压力**：可调触达比例、单次触达成本、单次结果价值；分开显示策略结果与情景净价值。\n"
+        "- **预算压力**可在三种模型间切换。2% 至 50% 的每个整数容量按两组累计事件数重新计算。情景净价值采用可调的成本与结果价值假设。\n"
         "- **下一轮验证设计**：给定基线率、最小可检测提升、α、功效与处理占比，估算所需总样本与两组规模；仅作设计参考。\n"
         "- **导出**：按当前状态生成 Markdown 评审 memo（口径/容量/所选策略/视角/关键读数/冲突/预算假设/局限），并提供打印/PDF 样式。\n"
         "- **方法与数据**：ATE/CATE、处理分配 vs 实际曝光、Qini/AUUC、top-K、情景净价值假设、术语与数据边界。\n"
@@ -289,35 +321,32 @@ def build_report_and_site():
     )
     readme.append("## 结论\n")
     readme.append(f"- **随机实验**：主 estimand 是 treatment 分配效应。测试集 visit 结果率 {_pct(ate_v['treated_rate'])} vs {_pct(ate_v['control_rate'])}，ATE **+{_pp(ate_v['ate'])}**（95% CI [{_pp(ate_v['ci_low'])}, {_pp(ate_v['ci_high'])}]，相对 +{_pct(ate_v['relative_lift'], 1)}）；12 个特征最大 |SMD| = {stats['max_abs_smd']:.3f}。`exposure` 仅记录实际曝光。\n")
-    readme.append(f"- **模型选择**：按验证集 top 5–30% 平均访问 uplift 的点估计选出 **{MODEL_CN[best]}**（{_pp(visit['policy_valid'][best]['avg_5_30'])}，响应模型 {_pp(visit['policy_valid']['response']['avg_5_30'])}，T-learner {_pp(visit['policy_valid']['t_learner']['avg_5_30'])}）；测试集固定排序配对 bootstrap（B={visit.get('policy_ci', {}).get('n_boot', 0)}）在 top-5%/10% 上支持 X-learner 优于响应模型，但 top-15%–30% 与整体 AUUC 的差值为 0 或偏向响应模型，且不含重训方差。\n")
+    readme.append(f"- **模型选择**：按验证集 top 5–30% 平均访问 uplift 的点估计选出 **{MODEL_CN[best]}**（{_pp(visit['policy_valid'][best]['avg_5_30'])}，响应模型 {_pp(visit['policy_valid']['response']['avg_5_30'])}，T-learner {_pp(visit['policy_valid']['t_learner']['avg_5_30'])}）；测试集固定排序配对 bootstrap（B={visit.get('policy_ci', {}).get('n_boot', 0)}）在 top-5%/10% 上支持 X-learner 优于响应模型，前 15%、20%、30% 的配对差值区间均包含零。区间未计入重训方差。\n")
     readme.append(f"- **Top-K 策略结果**：测试集上 top-5% 观测 uplift **{_pp(top05['uplift'], 2)}**" + (f"（95% CI [{_pp(x05_ci['ci_low'], 2)}, {_pp(x05_ci['ci_high'], 2)}]）" if x05_ci else "") + f"，随机 {_pp(rand05['uplift'], 2)}（约 {top05['uplift']/rand05['uplift']:.1f}×）；top-10% {_pp(top10['uplift'], 2)}" + (f"（95% CI [{_pp(x10_ci['ci_low'], 2)}, {_pp(x10_ci['ci_high'], 2)}]）" if x10_ci else "") + f"；top-20% {_pp(top20['uplift'], 2)}。\n")
     readme.append(f"- **口径冲突**：整体 AUUC（每 10 万样本）响应模型 {auuc_norm['response']} 高于 X-learner {auuc_norm['x_learner']}；但 top-10% 访问 uplift 中 X-learner 为 {_pp(x10['uplift'], 2)}、响应模型为 {_pp(resp10['uplift'], 2)}" + (f"（配对 bootstrap 差值 {_pp(diff_x_resp10['diff'], 2)}，95% CI [{_pp(diff_x_resp10['ci_low'], 2)}, {_pp(diff_x_resp10['ci_high'], 2)}]）" if diff_x_resp10 else "") + "；该区间不含重训方差，仍建议独立实验复测。\n")
     readme.append(f"- **次要结果 conversion**：发生率仅约 0.2%–0.3%，单独建模；ATE +{_pp(ate_c['ate'])}，95% CI [{_pp(ate_c['ci_low'])}, {_pp(ate_c['ci_high'])}]。其绝对 CI 宽 {_pp(ate_c['ci_high'] - ate_c['ci_low'], 3)}，窄于 visit 的 {_pp(ate_v['ci_high'] - ate_v['ci_low'], 3)}，但正例稀疏、相对不确定性更大。\n")
     readme.append(f"- **探索性区间**：最高增量特征区间（{seg_top[0]['feature']} Q1）观测 uplift {_pp(seg_top[0]['uplift'], 2)}，最低区间（{seg_bottom[0]['feature']} Q{seg_bottom[0]['bin']}）仅 {_pp(seg_bottom[0]['uplift'], 2)}；它们只是下一轮假设，不是部署人群规则。\n")
     readme.append("![IncrementLab 增量实验台截图](docs/screenshot.png)\n")
     readme.append("## 文档与决策\n")
+    readme.append("- [新增覆盖人群与区间估计](docs/adr/0004-capacity-bands.md) 说明独立分段、统计区间与情景假设。")
     readme.append(
         "- [GLOSSARY.md](GLOSSARY.md)：处理分配、Uplift、候选策略、top-K、Qini/AUUC 与策略结果的术语。\n"
         "- [docs/adr/0001-select-by-top-k-policy-value.md](docs/adr/0001-select-by-top-k-policy-value.md)：按 top-K 策略值而不是整体 AUUC 选模型。\n"
         "- [docs/adr/0002-experiment-bench-and-budget-scenario.md](docs/adr/0002-experiment-bench-and-budget-scenario.md)：实验台把观测结果、成本价值假设分开。\n"
         "- [docs/adr/0003-candidate-strategy-review-workbench.md](docs/adr/0003-candidate-strategy-review-workbench.md)：候选策略主从评审台、口径视角与验证设计。\n"
     )
-    readme.append("## 这是什么 / 不是什么\n")
+    readme.append("## 使用限制\n")
     readme.append(
-        "- **是**：一个固定数据版本、可复现的因果建模与有限容量策略评估项目，展示实验体检、ATE/CATE、Qini/AUUC、top-K；ATE、十分位与 top-K 策略均提供 95% 区间（top-K 与模型差值 CI 为固定排序配对 bootstrap）。\n"
-        "- **不是**：企业投放系统、可部署人群包、真实成本收益测算或独立线上验证。没有企业采用记录，也不承诺利润。\n"
-        "- **为什么主结论只看 top-K**：整体 AUUC 对全量排序积分，而运营容量通常只使用头部区间；两者冲突本身就是项目最重要的模型选择判断，见 [ADR 0001](docs/adr/0001-select-by-top-k-policy-value.md)。\n"
-    )
-    readme.append("## 可以怎么用 / 不能怎么用\n")
-    readme.append(
-        "- 可以把 top-K 结果用于比较候选策略，并把随机投放作为同容量基线。\n"
-        "- 可以逐项检查 ATE 区间、SMD、十分位区间与外部效度，再提出下一轮验证问题。\n"
-        "- 不能把匿名 `f0–f11` 特征区间直接翻译成年龄、消费力等人群标签，也不能把示意成本算出的金额当作商业收益。\n"
-        "- 按 `treatment` 估计的是进入处理分配的效应；`exposure` 记录实际曝光，两者不应混写。\n"
-        "- **策略结果 ≠ 情景净价值**：策略结果是容量下的结果增量；情景净价值才再乘结果价值并减去触达成本，只在示意假设下成立。\n"
-        "- top-K 与模型配对差值 CI 采用固定排序配对 bootstrap（Poisson(1)，B=500），不含重训方差；且 top-5%/10% 与 top-15%–30% 排序反向，仍需独立流量或线上实验复核。\n"
+        "测试集上的累计增量、分段结果和模型配对差异使用不同分母。"
+        "原始特征已经匿名化，不能据此定义真实用户画像。预算只用于检查成本与价值假设的敏感性。\n"
     )
     readme.append("## 快速开始\n")
+    readme.append(
+        "在仓库根目录运行 `py -3 -m http.server 8822 --bind 127.0.0.1 --directory docs`，"
+        "然后访问 http://127.0.0.1:8822/ 即可使用已发布数据。"
+        "安装依赖后，运行 `py -3 -m incrementlab report` 可直接从已提交的汇总结果重建页面和报告。"
+        "若需重新训练，再执行下面的完整流程。\n"
+    )
     readme.append(
         "```powershell\npy -3 -m pip install -r requirements.txt\n"
         "py -3 -m incrementlab download      # 311MB gzip，固定 revision 与 SHA256\n"

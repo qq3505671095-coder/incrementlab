@@ -1514,3 +1514,107 @@ main {
 .link-btn { border: 0; background: transparent; padding: 0; color: var(--purple); text-align: left; cursor: pointer; }
 .link-btn:hover { text-decoration: underline; }
 @media (max-width: 1020px) { .diff-grid { grid-template-columns: 1fr; } }
+
+/* The plot and the two observed denominators are one comparison. */
+.expansion { margin-bottom:11px }
+.expansion .panel-head { align-items:center; flex-wrap:wrap; gap:6px }
+.link-btn { padding:0; border:0; font:inherit; font-size:12px; font-weight:600; color:#245784; background:none; text-decoration:underline; text-underline-offset:3px }
+.link-btn:hover { color:#087567 }
+.band-layout { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(304px,1fr); align-items:stretch; gap:18px }
+.band-caption,.band-row {
+  display:grid; grid-template-columns:80px minmax(0,1fr) 78px; gap:6px; align-items:center;
+  width:100%; padding:0 10px; font-size:12px; text-align:left; font-variant-numeric:tabular-nums;
+}
+.band-caption { font-size:11.5px; color:var(--muted); padding-bottom:7px }
+.band-caption :nth-child(2) { text-align:center; color:#865b1a }
+.band-caption :last-child, .band-row b { text-align:right }
+.band-row { height:32px; background:transparent; border:0; border-top:1px solid var(--line-soft); color:var(--ink-2); font-weight:500 }
+.band-row[aria-pressed=true] { background:#e4f3f0; box-shadow:inset 3px 0 #0b7d6d; color:#085f53; font-weight:700 }
+.band-row:hover { background:#edf4fa }
+.band-plot { position:relative; height:100% }
+.band-plot i { position:absolute; display:block }
+.band-zero { inset-block:0; border-left:1px solid #abb7c6 }
+.band-limit { inset-block:0; border-left:1.5px dashed #b27520 }
+.band-ci { top:calc(50% - 1.5px); height:3px; border-radius:2px; background:#7594b1 }
+.band-point { width:10px; height:10px; background:var(--purple); top:50%; border:1.5px solid white; border-radius:50%; transform:translate(-50%,-50%) }
+.band-row[aria-pressed=true] .band-point, .band-row[aria-pressed=true] .band-ci { background:#087567 }
+.band-foot, .band-method { font-size:12px; color:var(--muted); line-height:1.6; margin:7px 0 0 }
+.band-method summary { display:list-item; cursor:pointer; width:fit-content }
+.band-method p { margin:6px 0 0 }
+.band-reading { background:var(--paper-2); padding:14px 16px; font-size:12.5px; font-variant-numeric:tabular-nums }
+.band-reading h3,.band-headline { display:flex; align-items:baseline; flex-wrap:wrap; gap:3px 10px; line-height:1.4; margin:0; font-size:16px; color:var(--ink) }
+.band-headline { font-size:23px; font-weight:700; color:#076c61; margin:4px 0 }
+.band-reading h3 span,.band-headline span { font-size:12px; color:var(--muted); font-weight:400 }
+.band-reading dl { margin:8px 0; border-block:1px solid var(--line); padding:5px 0 }
+.band-reading dl div { display:flex; align-items:baseline; justify-content:space-between; gap:8px; padding:2px 0 }
+.band-reading dt { color:var(--muted) }
+.band-reading dd { margin:0; font-weight:600; text-align:right }
+.band-assumption { color:var(--ink-2); line-height:1.6; margin:4px 0 }
+.band-result { font-weight:600; color:#82550d }
+.band-actions { display:flex; gap:6px 14px; flex-wrap:wrap; margin-top:10px }
+.control-block select { min-width:0; width:100%; font-size:14px; color:var(--ink); border:1px solid var(--line); background:white; padding:7px; border-radius:3px }
+#conflictNote,.scenario-panel { margin-bottom:12px }
+.scenario-panel { margin-top:12px }
+.evidence-grid { grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); align-items:stretch }
+.chart-scroll .qini-svg { min-width:0 }
+#reviewPolicyTable th, #reviewPolicyTable td { padding-inline:5px; white-space:nowrap }
+#reviewPolicyTable .ci-sub { font-size:10.5px }
+.control-label { font-size:12px; letter-spacing:0 }
+.readout-cell small { font-size:11.5px }
+#reviewPolicyTable .note { white-space:normal }
+@media(max-width:1350px) {
+  .review-grid { grid-template-columns:248px minmax(0,1fr) }
+  .evidence-grid { grid-template-columns:minmax(0,1fr) }
+  .evidence-grid .qini-svg { max-height:300px }
+}
+@media(max-width:1140px) {
+  .band-layout { grid-template-columns:minmax(0,1fr) minmax(270px,.85fr); gap:10px }
+  .band-caption,.band-row { grid-template-columns:66px minmax(0,1fr) 62px; gap:4px; padding-inline:6px }
+  .band-reading { padding:12px }
+}
+@media(max-width:1020px) {
+  .review-grid { grid-template-columns:minmax(0,1fr) }
+  .strategy-rail { position:static }
+  #strategyList { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .strategy-item { border-right:1px solid var(--line); border-bottom:0 }
+  #strategyNote { display:none }
+}
+@media(max-width:710px) {
+  .band-layout { grid-template-columns:minmax(0,1fr) }
+  .review-head { gap:10px }
+  .review-head p,.strategy-item-main span,.strategy-item-sub,.strategy-item-top .tag,.evidence-head .subtle { display:none }
+  .rail-head { padding:5px 9px; font-size:11px; letter-spacing:0 }
+  .strategy-item { padding:9px 6px; text-align:center; border-left:0; border-top:3px solid transparent }
+  .strategy-item.selected { border-top-color:var(--purple); border-left:0; box-shadow:none }
+  .strategy-item-top,.strategy-item-main { display:block; margin:0; line-height:1.45 }
+  .strategy-item-main b { font-size:15px }
+  .strategy-item-top b { font-size:12px }
+  .band-caption,.band-row { grid-template-columns:58px minmax(0,1fr) 60px; font-size:11.5px }
+  .band-row { height:38px }
+  .band-caption { font-size:10.5px }
+  .review-actions { gap:6px }
+  .review-actions button { flex:1 1 auto; padding:6px; font-size:12px }
+  .control-bar { gap:8px 16px; padding:10px }
+  .control-group { gap:2px }
+  .control-group:first-child { order:1 }
+  .control-group:nth-child(2) { order:3 }
+  .control-group:nth-child(3) { order:2 }
+  .control-bar .toggle-group button { padding:5px 7px }
+  .readout-cell b { font-size:17px }
+  .expansion .panel-head h2 { font-size:16px }
+  .chart-scroll .qini-svg { min-width:460px }
+  .evidence-head .tag { font-size:10px }
+  .band-plot .band-point { width:8px; height:8px }
+  .segmented button { padding:6px 8px }
+}
+@media(max-width:380px) {
+  .review-wrap,.page-wrap { padding-inline:10px }
+  .review-actions button { flex-basis:40% }
+  .segmented button { padding-inline:6px }
+}
+@media print {
+  header,nav,footer,.review-wrap > :not(.print-memo),.tooltip { display:none !important }
+  #printMemo { position:static !important; padding:0; line-height:1.48; overflow-wrap:anywhere }
+  #printMemo h2 { break-after:avoid }
+  #printMemo li { break-inside:avoid }
+}

@@ -10,8 +10,10 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
+from scipy.integrate import trapezoid
 from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
 
+from .capacity import save_counts
 from .config import INTERIM, PROCESSED, load_config
 
 FEATURES = [f"f{i}" for i in range(12)]
@@ -42,7 +44,7 @@ def _qini(score, treatment, outcome, grid):
 
 def _auuc(score, treatment, outcome, grid):
     q = _qini(score, treatment, outcome, grid)
-    return float(np.trapezoid(q["inc"], np.array(q["frac"]) * len(score)) / len(score))
+    return float(trapezoid(q["inc"], np.array(q["frac"]) * len(score)) / len(score))
 
 
 def _topk_uplift(score, treatment, outcome, k):
@@ -415,9 +417,9 @@ def run_uplift(outcome="visit", n_jobs=-1, seed=42):
             row["rel_ci_width"] = ci_entry["rel_ci_width"]
     np.savez_compressed(
         INTERIM / f"test_scores_{outcome}.npz",
-        response=score_response_te.astype(np.float32),
-        t_learner=score_t_te.astype(np.float32),
-        x_learner=score_x_te.astype(np.float32),
+        response=score_response_te,
+        t_learner=score_t_te,
+        x_learner=score_x_te,
         w=w_te,
         y=y_te,
     )
@@ -458,8 +460,8 @@ def run_uplift(outcome="visit", n_jobs=-1, seed=42):
         "model_iters": {"mu1": int(mu1.best_iteration_), "mu0": int(mu0.best_iteration_), "tau1": int(tau1.best_iteration_), "tau0": int(tau0.best_iteration_)},
         "elapsed_sec": round(time.time() - t0, 1),
     }
+    save_counts(result, scores_te, w_te, y_te)
     (PROCESSED / f"uplift_{outcome}.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
-    # also store test scores for audit? only summary needed
     print(json.dumps({k: result[k] for k in ("outcome", "n", "test_ate", "auuc_valid", "auuc_test", "best_model", "model_iters", "elapsed_sec")}, ensure_ascii=False, indent=2), flush=True)
     print("TOP POLICY (best):", [r for r in policy if r["model"] == best and r["k"] in (0.1, 0.2)], flush=True)
     return result

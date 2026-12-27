@@ -44,14 +44,13 @@
         <div class="review-head">
           <div>
             <h1>策略评审台</h1>
-            <p>给定结果口径与触达容量，比较候选策略的验证选择与测试证据；导出当前评审 memo 或进入下一轮验证设计。</p>
+            <p>先看当前覆盖人群的增量，再看扩大覆盖后新增人群的表现。</p>
           </div>
           <div class="review-actions">
-            <span class="status-chip">观测读数，非投放系统</span>
-            <button type="button" class="ghost-btn" id="copyShareLinkBtn">复制分享链接</button>
+            <button type="button" class="ghost-btn" id="copyShareLinkBtn">复制链接</button>
             <button type="button" class="ghost-btn" id="saveScenarioBtn">保存场景</button>
             <button type="button" class="ghost-btn" id="printMemoBtn">打印 / PDF</button>
-            <button type="button" class="primary-btn" id="exportMemoBtn">导出评审 memo .md</button>
+            <button type="button" class="primary-btn" id="exportMemoBtn">导出评审记录</button>
           </div>
         </div>
 
@@ -68,9 +67,9 @@
             <div class="segmented" id="reviewCapacityButtons" role="group" aria-label="触达容量"></div>
           </div>
           <div class="control-group">
-            <span class="control-label">选择口径视角</span>
-            <div class="toggle-group lens-toggle" id="lensToggle" role="group" aria-label="选择口径视角">
-              <button type="button" data-lens="topk">默认：top-K 验证</button>
+            <span class="control-label">选模依据</span>
+            <div class="toggle-group lens-toggle" id="lensToggle" role="group" aria-label="选模依据">
+              <button type="button" data-lens="topk">验证集前 5%–30%</button>
               <button type="button" data-lens="auuc">整体 AUUC</button>
             </div>
           </div>
@@ -85,20 +84,21 @@
           <section class="evidence-pane">
             <div class="evidence-head" id="evidenceHead"></div>
             <div class="evidence-readouts" id="evidenceReadouts"></div>
+            <section class="panel expansion" id="expansionPanel" aria-label="新增覆盖人群"></section>
             <div class="callout" id="conflictNote"></div>
-            <section class="panel scenario-panel" id="scenarioBar" aria-label="已保存评审场景"></section>
             <div class="evidence-grid">
               <section class="panel">
-                <div class="panel-head"><h2>累计增量曲线</h2><span id="qiniNote">Qini / AUUC 视角</span></div>
+                <div class="panel-head"><h2>覆盖比例与平均增量</h2><span id="qiniNote">Qini / AUUC 视角</span></div>
                 <div class="chart-scroll" id="reviewQini"></div>
                 <div class="chart-legend" id="reviewQiniLegend"></div>
               </section>
               <section class="panel">
-                <div class="panel-head"><h2>当前容量的策略表</h2><span>测试集观测增量与 95% CI</span></div>
+                <div class="panel-head"><h2>同一容量下的策略比较</h2><span>测试集观测增量与 95% CI</span></div>
                 <div class="table-scroll" id="reviewPolicyTable"></div>
               </section>
             </div>
             <section class="panel diff-panel" id="modelDiffPanel"></section>
+            <section class="panel scenario-panel" id="scenarioBar" aria-label="已保存评审场景"></section>
             <section class="panel validation-panel" id="validationPanel"></section>
             <details class="panel audience-details" id="audiencePanel">
               <summary>十分位与匿名特征区间（探索性证据）</summary>
@@ -143,6 +143,10 @@
             <div class="control-block">
               <span class="control-label">结果口径</span>
               <div class="toggle-group" id="budgetOutcomeToggle"><button type="button" data-outcome="visit">visit 访问</button><button type="button" data-outcome="conversion">conversion 转化</button></div>
+            </div>
+            <div class="control-block">
+              <label class="control-label" for="budgetModel">评审策略</label>
+              <select id="budgetModel"><option value="response">响应模型</option><option value="t_learner">T-learner</option><option value="x_learner">X-learner</option></select>
             </div>
             <div class="control-block">
               <label class="control-label" for="budgetK">可触达比例 <output id="budgetKValue">10%</output></label>
